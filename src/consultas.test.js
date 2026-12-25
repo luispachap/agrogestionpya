@@ -35,6 +35,26 @@ test("sin_signo_ni_acento_solo_es_pregunta_si_casa_con_algo_que_se_sabe_contesta
   assert.equal(entenderPregunta("¿De qué color es el tractor?").consulta, null);
 });
 
+// Como se escribe en un chat: sin signo, sin acento y a veces sin verbo. «Gastos del mes» contestaba «esa pregunta todavía no la sé» (24 dic).
+test("lo_que_se_pide_en_corto_como_en_un_chat_tambien_es_pregunta", () => {
+  const cae = (f, c) => { const p = entenderPregunta(f); assert.equal(p?.consulta, c, f); return p; };
+  for (const [f, c] of [["gastos del mes", "gasto"], ["Los gastos de noviembre", "gasto"], ["gastos del 1 al 15 de diciembre", "gasto"], ["gastos de los últimos 120 días", "gasto"], ["costo por hectárea", "costoHa"], ["costos del ajo", "gasto"],
+    ["ventas de noviembre", "venta"], ["ventas de 2026", "venta"], ["cuentas por pagar", "cuentas"], ["deudas", "cuentas"], ["pagos pendientes", "cuentas"], ["nómina de esta semana", "pagado"], ["la raya de la semana pasada", "pagado"], ["pagos de la semana", "pagado"],
+    ["riegos de Rancho 4", "riego"], ["aplicaciones de Rancho 4", "aplicacion"], ["rendimiento del chile", "rendimiento"], ["resultado del chile", "resultado"], ["utilidad del ajo", "resultado"], ["lluvia de este año", "lluvia"], ["pendientes de la semana", "pendientes"]]) assert.equal(cae(f, c).segura, true, `${f}: no trae nada que registrar, así que es pregunta`);
+  cae("dame los gastos de Rancho 4", "gasto"); cae("muéstrame las deudas", "cuentas"); cae("a ver las ventas del ajo", "venta"); cae("quiero ver los gastos de Rancho 4 de noviembre", "gasto"); cae("me puedes pasar las cuentas por cobrar", "cuentas");
+  cae("oye cuánto le debemos al del chile", "cuentas"); cae("oye, cuanto llevamos gastado", "gasto"); cae("a quien le debemos", "cuentas"); cae("a quién le debemos", "cuentas"); cae("en qué gastamos más este mes", "gasto"); cae("hola buenos días cuánto vendimos ayer", "venta");
+});
+test("si_trae_algo_que_registrar_o_que_hacer_no_es_pregunta_aunque_empiece_igual", () => {
+  for (const f of ["gastos de la semana 2500 de gasolina", "gastos de gasolina $80", "gasto de diésel 500", "ventas de ajo 500 kilos a 80", "ventas de ajo 20 cajas", "venta de chile a Juan 3000", "pagos 3 personas a 350", "pendientes: comprar manguera y llamar a Juan", "deudas\nJuan 500\nPedro 200",
+    "dame de alta a Pedro", "pásame a Juan al riego de Rancho 4", "a ver si riegan el 53 mañana", "necesito diésel para el riego", "riego de Rancho 4 terminado", "con que acaben el riego hoy", "Abono a deudas 500", "gastos que hubo hoy en la salida a Aguascalientes con la camioneta de los muchachos y el remolque"]) assert.equal(entenderPregunta(f), null, f);
+});
+test("lo_que_se_pide_en_corto_se_contesta_con_la_misma_cuenta_que_la_pregunta_completa", () => {
+  const data = { creditos: [{ id: "c", proveedor: "Acreedor inventado", concepto: "x", monto: 700, abonos: [], fecha: "2026-12-01" }] };
+  assert.equal(pregunta("deudas", data).texto, pregunta("¿Cuánto debemos?", data).texto); assert.equal(pregunta("cuentas por pagar", data).texto, pregunta("¿Cuentas por pagar?", data).texto);
+  assert.equal(pregunta("gastos del mes", {}, { costoDe: costoLleno }).texto, pregunta("¿Cuánto llevo gastado este mes?", {}, { costoDe: costoLleno }).texto);
+  assert.equal(pregunta("la raya de la semana pasada", {}, { pantallasDelRol: ["nomina"] }).texto, pregunta("¿Cuánto le pagamos a la gente la semana pasada?", {}, { pantallasDelRol: ["nomina"] }).texto);
+});
+
 test("cada_pregunta_del_anuncio_cae_en_su_consulta", () => {
   const cae = (f, c) => assert.equal(entenderPregunta(f)?.consulta, c, f);
   cae("¿Cuánto llevo gastado este mes y en qué?", "gasto");
@@ -211,6 +231,24 @@ test("se_le_puede_preguntar_cuanto_se_vendio_como_vamos_y_quien_nos_debe", () =>
 test("lo_que_se_nos_debe_incluye_lo_prestado_al_personal_a_quien_puede_verlo", () => {
   const data = { prestamos: [{ id: "q1", trabajadorId: "t1", monto: 1000, abonado: 300, estado: "activo" }, { id: "q2", trabajadorId: "t1", monto: 200, estado: "activo" }, { id: "q3", trabajadorId: "t2", monto: 500, abonado: 500, estado: "pagado" }, { id: "q4", trabajadorId: "t3", monto: 50, estado: "activo", cancelado: true }, { id: "q5", trabajadorId: "t4", monto: 90, estado: "solicitado" }] };
   assert.match(pregunta("¿Quién nos debe?", data, { pantallasDelRol: [...ADMIN, "nomina"] }).texto, /Prestado al personal: \$900 a 1 persona\./); assert.doesNotMatch(pregunta("¿Quién nos debe?", data).texto, /Prestado/);
+});
+
+// «¿Quién nos debe?» empezaba por lo que debe el rancho, y de lo prestado decía a cuántos, no a quién.
+test("quien_nos_debe_dice_quien_y_cuanto_debemos_dice_solo_lo_nuestro", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Acreedor inventado", concepto: "x", monto: 700, fecha: "2026-12-01", vencimiento: "2026-12-20", abonos: [] }], trabajadores: [{ id: "t1", nombre: "Persona Uno" }, { id: "t2", nombre: "Persona Dos" }],
+    prestamos: [{ id: "q1", trabajadorId: "t1", monto: 1000, abonado: 300, estado: "activo" }, { id: "q2", trabajadorId: "t2", monto: 900, estado: "activo" }] }, con = { pantallasDelRol: [...ADMIN, "nomina"] };
+  const nos = pregunta("¿Quién nos debe?", data, con).texto; assert.match(nos, /^Por cobrar: nada pendiente/); assert.match(nos, /Prestado al personal: \$1,600 a 2 personas \(Persona Dos \$900, Persona Uno \$700\)\./); assert.doesNotMatch(nos, /Por pagar|Acreedor/);
+  const debemos = pregunta("¿Cuánto debemos?", data, con).texto; assert.match(debemos, /^Por pagar: \$700 en 1 deuda\./); assert.doesNotMatch(debemos, /Por cobrar|Prestado/);
+  const las2 = pregunta("Dime las cuentas por cobrar y por pagar", data, con).texto; assert.match(las2, /Por pagar: \$700[^]*Por cobrar: nada pendiente[^]*Prestado al personal/);
+});
+test("lo_que_se_le_debe_a_la_misma_persona_se_dice_una_vez_y_sumado", () => {
+  const cr = (id, monto, mas = {}) => ({ id, proveedor: "Acreedor inventado", concepto: "Semilla", monto, fecha: "2026-10-01", formaPago: "cosecha", abonos: [], ...mas });
+  const r = pregunta("¿Cuánto debemos?", { creditos: [cr("a", 150), cr("b", 150), cr("c", 100), cr("d", 50, { proveedor: "Otro acreedor" })] }).texto;
+  assert.match(r, /Por pagar: \$450 en 4 deudas\./); assert.match(r, /Se pagan con cosecha: \$450 \(Acreedor inventado \$400, Otro acreedor \$50\)/);
+});
+test("del_mes_que_viene_solo_se_dice_que_no_hay_nada_si_se_pregunto_por_el", () => {
+  const data = { creditos: [{ id: "c1", proveedor: "Acreedor inventado", concepto: "x", monto: 700, fecha: "2026-12-01", vencimiento: "2026-12-20", abonos: [] }] };
+  assert.doesNotMatch(pregunta("¿Cuánto debemos?", data).texto, /enero de 2027/); assert.match(pregunta("¿Cuánto debemos del próximo mes?", data).texto, /Vencen en enero de 2027: ninguna con esa fecha/); assert.match(pregunta("cuentas por pagar del mes que viene", data).texto, /Vencen en enero de 2027: ninguna/);
 });
 
 // ─── De qué se pregunta (24 dic): una parcela, un cultivo u otra cosa. «¿Cuánto llevamos gastado en Rancho 4?» contestaba lo de todo el rancho ───────

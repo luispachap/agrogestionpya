@@ -67,7 +67,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
 <div class="hoja">
   <header style="display:flex;flex-direction:column;gap:6px">
     <h1>AgroGestión 1.0 · tablero de cierre</h1>
-    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 262 defectos encontrados, 262 corregidos, 16 de ellos sin publicar</div>
+    <div class="corte">Corte: sábado 5 de diciembre de 2026 · 66 módulos aprobados, 1 en parte y 0 sin verificar, de 67 · 264 defectos encontrados, 264 corregidos, 18 de ellos sin publicar</div>
   </header>
 
   <div class="veredicto">
@@ -92,7 +92,7 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <div><b>66</b><span>aprobados: Operación, El día, ¿Alcanza?, Resumen, ¿Cómo vamos?, Mensajes, Registrar actividad, Registro de varios, Aplicaciones, Indicaciones, Tareas, Reportar, Mapa del rancho, Parcelas, Estado de parcelas, Calendario, Cosechas, Rendimiento por parcela, Variedades, Comparar variedades, Hoja de Fito, Dron, Ganado, Corrida de ajo, Estibas, Ajo terminado, Salida de camión, Consignaciones, Comercialización, Mano de obra, Finanzas, Movimientos, Caja chica, Importar documentos, Banco, Socios, Deudas, Semana, Reportes, Temporadas, ContPAQi, Inventario, Entregas del almacén, Conteo y mermas, Solicitudes de compra, Mis compras, Registrar compra, Proveedores, Equipo, Personal, Equipos de trabajo, Cuadrillas, Checador, Jornadas, Credenciales, Pase de lista, Asistencia, Pagos al personal, Aprobar externos, Mis días, Arranque, Organización, Bitácora, Seguridad, Respaldo, Subir catálogos</span></div>
       <div><b>1</b><span>en parte: Papeles</span></div>
       <div><b>0</b><span>sin verificar con este criterio; de ellos, 0 sólo se sabe que abren</span></div>
-      <div><b>262</b><span>defectos encontrados al usarlos: 262 corregidos y vueltos a probar (16 sin publicar), 0 abiertos</span></div>
+      <div><b>264</b><span>defectos encontrados al usarlos: 264 corregidos y vueltos a probar (18 sin publicar), 0 abiertos</span></div>
     </div>
   </section>
 
@@ -454,6 +454,8 @@ ol.lista { margin: 0; padding-left: 1.4em; display: flex; flex-direction: column
       <tr><td class="n">260</td><td>Toda la app</td><td>La misma fecha se decía de dos maneras: en unas pantallas «24 dic 2026» y en otras como se guarda, «2026-12-24» (la semana de Pagos al personal, Finanzas, recibos, vales, préstamos y los avisos: 270 lugares)<div class="nota">Una sola manera en toda la app; en un pagaré y una remisión va completa. Hay regla que lo vigila y el recorrido lo revisa ya pintado.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">261</td><td>Toda la app</td><td>Los avisos y las explicaciones decían el dinero sin su signo («De ese bono quedan 300», «Son 1250 lo que debe») y los meses como se guardan («2026-11»)<div class="nota">Llevan su signo y sus centavos cuando los hay, y el mes en palabras.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
       <tr><td class="n">262</td><td>Punto de venta</td><td>Al pasar un respaldo del programa anterior de la bodega, una venta de después de las 6 de la tarde quedaba en el día siguiente, y la del último día del mes, en el mes siguiente<div class="nota">Toma el día del rancho. En el respaldo que se pasó no había ninguna venta de noche: nada de lo ya registrado cambia.</div></td><td><span class="p aviso">P1</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">263</td><td>Mensajes</td><td>Al asistente, lo pedido en corto como se escribe en un chat («gastos del mes», «deudas», «a quién le debemos», «nómina de esta semana») no lo entendía como pregunta, y de «costo por hectárea» proponía registrar un gasto<div class="nota">Se entiende igual que la pregunta completa y da la misma cuenta. Si trae una cantidad o una lista, sigue siendo algo que registrar.</div></td><td><span class="p gris">P2</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
+      <tr><td class="n">264</td><td>Mensajes</td><td>A «¿quién nos debe?» contestaba primero lo que debe el rancho y de lo prestado decía a cuántos, no a quién; y tres deudas con la misma persona salían como tres renglones iguales<div class="nota">Contesta sólo lo que se preguntó, con nombres, y lo de la misma persona sumado.</div></td><td><span class="p gris">P3</span></td><td><span class="p aviso">Corregido, sin publicar</span></td></tr>
     </tbody></table></div>
   </section>
 

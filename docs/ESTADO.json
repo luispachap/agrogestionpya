@@ -3204,6 +3204,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Toma el día del rancho. En el respaldo que se pasó no había ninguna venta de noche: nada de lo ya registrado cambia."
+  },
+  {
+   "n": 263,
+   "modulo": "Mensajes",
+   "que": "Al asistente, lo pedido en corto como se escribe en un chat («gastos del mes», «deudas», «a quién le debemos», «nómina de esta semana») no lo entendía como pregunta, y de «costo por hectárea» proponía registrar un gasto",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Se entiende igual que la pregunta completa y da la misma cuenta. Si trae una cantidad o una lista, sigue siendo algo que registrar."
+  },
+  {
+   "n": 264,
+   "modulo": "Mensajes",
+   "que": "A «¿quién nos debe?» contestaba primero lo que debe el rancho y de lo prestado decía a cuántos, no a quién; y tres deudas con la misma persona salían como tres renglones iguales",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Contesta sólo lo que se preguntó, con nombres, y lo de la misma persona sumado."
   }
  ],
  "no_se_pudo": [

@@ -147,6 +147,11 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   a marzo, desde octubre y los últimos tantos días. **Una
   consulta nueva se agrega a `C` y a `ORDEN`, con sus `pantallas` y su prueba, y usa la función que su pantalla ya
   tiene.** Las de ganado no están (Luis: «sin meternos tanto a la ganadería»). Recorridos: `dicho_navegador` (80) y `auditoria_cambio_de_anio` (19).
+  **PEDIDO EN CORTO TAMBIÉN ES PREGUNTA (24 dic)**: «gastos del mes», «ventas de noviembre», «deudas», «nómina de esta semana», «dame…», «oye…», «a quién le
+  debemos». Cada consulta dice en `nombra` con qué palabras se le pide a secas; `sinCortesia` quita el «oye», el «dame», el «quiero ver». **No es pregunta si trae
+  algo que registrar**: una cantidad («gastos de gasolina 2500»), una lista con dos puntos, o más de doce palabras; ante la duda no lo es, porque contestar de más
+  estorba y dejar de anotar algo se pierde. Y de deudas se contesta lo que se preguntó: «¿quién nos debe?» es lo de ellos, con nombres; «¿cuánto debemos?», lo
+  nuestro; lo de la misma persona va sumado (`porNombre`).
 - **LA FACTURA EN LA CONVERSACIÓN (9 dic).** Un XML de CFDI adjunto en Mensajes se abre en el aparato (`leerPapel` con
   `textoArchivo`, sin IA) y viaja como `m.papel.lectura` (chat.js lo trata igual que la foto leída; `deQue:
   "archivo"`): sale la propuesta del gasto con total, proveedor, fecha y folio, y al confirmar queda el gasto con

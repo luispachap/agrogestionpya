@@ -178,6 +178,12 @@ with sync_playwright() as p:
     caso("lo que se debe sale del saldo de cada deuda, con lo que vence el mes que viene; lo por cobrar sin inventar pesos", "Por pagar: $30,000 en 1 deuda" in r and "Vencen en diciembre de 2026: $30,000 (PROVEEDOR INVENTADO $30,000)" in r and "Por cobrar: nada pendiente, ni de la báscula ni de embarques" in r, plano(r))
     decir(x, "cuanto llevo gastado este mes"); r = resp(x)
     caso("sin signos ni acentos también se entiende como pregunta", "$13,200" in r, plano(r))
+    bur, t = decir(x, "gastos del mes"); r = resp(x)
+    caso("pedido en corto, como se escribe en un chat, contesta lo mismo y no propone un gasto (24 dic)", "$13,200" in r and "San Felipe 4 $9,000" in r and guardar(bur).count() == 0, plano(r))
+    decir(x, "a quien le debemos"); r = resp(x)
+    caso("a quién le debemos: lo nuestro con su nombre, sin lo que nos deben", "Por pagar: $30,000 en 1 deuda" in r and "PROVEEDOR INVENTADO $30,000" in r and "Por cobrar" not in r, plano(r))
+    decir(x, "oye quien nos debe"); r = resp(x)
+    caso("quién nos debe: lo de ellos, sin lo que debe el rancho", "Por cobrar: nada pendiente" in r and "Por pagar" not in r, plano(r))
     # Que conteste en voz alta (con la voz del teléfono). Se espía lo que la app le pide decir a la voz.
     x.evaluate("""() => { window.__dicho = []; window.speechSynthesis.speak = (u) => window.__dicho.push(u.text); }""")
     bv = x.get_by_role("button", name="Leer las respuestas en voz alta")

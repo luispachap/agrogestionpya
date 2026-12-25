@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (262: 262 corregidos, 16 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (264: 264 corregidos, 18 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -371,6 +371,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 260 | Toda la app | La misma fecha se decía de dos maneras: en unas pantallas «24 dic 2026» y en otras como se guarda, «2026-12-24» (la semana de Pagos al personal, Finanzas, recibos, vales, préstamos y los avisos: 270 lugares) | P2 | Corregido **sin publicar**: Una sola manera en toda la app; en un pagaré y una remisión va completa. Hay regla que lo vigila y el recorrido lo revisa ya pintado. |
 | 261 | Toda la app | Los avisos y las explicaciones decían el dinero sin su signo («De ese bono quedan 300», «Son 1250 lo que debe») y los meses como se guardan («2026-11») | P2 | Corregido **sin publicar**: Llevan su signo y sus centavos cuando los hay, y el mes en palabras. |
 | 262 | Punto de venta | Al pasar un respaldo del programa anterior de la bodega, una venta de después de las 6 de la tarde quedaba en el día siguiente, y la del último día del mes, en el mes siguiente | P1 | Corregido **sin publicar**: Toma el día del rancho. En el respaldo que se pasó no había ninguna venta de noche: nada de lo ya registrado cambia. |
+| 263 | Mensajes | Al asistente, lo pedido en corto como se escribe en un chat («gastos del mes», «deudas», «a quién le debemos», «nómina de esta semana») no lo entendía como pregunta, y de «costo por hectárea» proponía registrar un gasto | P2 | Corregido **sin publicar**: Se entiende igual que la pregunta completa y da la misma cuenta. Si trae una cantidad o una lista, sigue siendo algo que registrar. |
+| 264 | Mensajes | A «¿quién nos debe?» contestaba primero lo que debe el rancho y de lo prestado decía a cuántos, no a quién; y tres deudas con la misma persona salían como tres renglones iguales | P3 | Corregido **sin publicar**: Contesta sólo lo que se preguntó, con nombres, y lo de la misma persona sumado. |
 
 ## Lo que no se pudo ejecutar y por qué
 
