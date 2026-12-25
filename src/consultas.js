@@ -390,7 +390,7 @@ C.hoy = {
 };
 
 // Lo que se le va a pagar («¿cuánto hay que pagar de raya el sábado?») es lo que falta de esta semana: el sábado que viene, no el que pasó.
-const LO_QUE_SE_VA_A_PAGAR = /\b(vamos a|ha[y] que|toca|tocara) (pagar|pagarles?|darles?)\b.*\b(gente|rayas?|nominas?|personal|trabajadores)\b|\bcuanto (le|les) (toca|va a tocar|vamos a dar) a (la gente|los trabajadores)\b|\b(ocupamos|ocupo|necesitamos|necesito|se (ocupa|necesita)|hace falta) (\w+ )?para (la raya|la nomina|pagar(les?)?|el sabado|la gente|esta semana)\b|\bcuanto (se (va|van) a|vamos a|voy a|van a|ha[y] que|tengo que|nos toca) pagar( (hoy|manana|(el|este) sabado|esta semana))?$/;
+const LO_QUE_SE_VA_A_PAGAR = /\b(vamos a|ha[y] que|toca|tocara) (pagar|pagarles?|darles?)\b.*\b(gente|rayas?|nominas?|personal|trabajadores)\b|\bcuanto (le|les) (toca|va a tocar|vamos a dar) a (la gente|los trabajadores)\b|\b(ocupamos|ocupo|necesitamos|necesito|se (ocupa|necesita)|hace falta) (\w+ )?para (la raya|la nomina|pagar(les?)?|el sabado|la gente|esta semana|manana|hoy)\b|\bcuanto (se (va|van) a|vamos a|voy a|van a|ha[y] que|tengo que|nos toca) pagar( (hoy|manana|(el|este) sabado|esta semana))?$/;
 // «¿Cuánto es de raya?», «¿de cuánto es la nómina?»: sin decir de cuándo, la de esta semana.
 const CUANTO_ES_LA_RAYA = /\bcuanto (es|sera|seria|son|sale|fue|salio|va a (ser|salir)|viene siendo) ((de|por|en) )?(la |las |los |lo de |lo de la )?(rayas?|nominas?|sueldos)\b|\bde cuanto (es|sera|va a ser|fue|salio) (la )?(raya|nomina)\b/;
 // EL AGUINALDO: la hoja de todos de Pagos al personal → Prestaciones (`hojaDeAguinaldo`), que da quien llama. 25 dic: «¿cuánto se debe de aguinaldo?» contestaba
