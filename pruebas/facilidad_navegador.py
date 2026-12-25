@@ -91,6 +91,15 @@ with sync_playwright() as p:
     T.get_by_role("button", name="Sí, deshacerla").click(); T.wait_for_timeout(400)
     acts = T.evaluate("() => JSON.parse(localStorage.getItem('agro_v8:local')).actividades || []")
     caso("deshacer no borra: la deja rechazada con su porqué, y la de antes ni se toca", len(acts) == 2 and acts[-1].get("estado") == "rechazado" and acts[-1].get("deshecha") is True and "deshizo" in (acts[-1].get("motivoRechazo") or "") and acts[0].get("estado") != "rechazado", [(a.get("estado"), a.get("motivoRechazo")) for a in acts])
+    # ── 2d · Qué parcela tiene más cerca (25 dic) ──
+    ir(T, "home"); caso("si de ninguna parcela se sabe dónde está, no se ofrece usar la ubicación (enseñaba «NaNkm» en todas)", T.get_by_role("button", name="Usar mi ubicación").count() == 0 and T.locator(".parcela-card").count() == 11, T.locator("body").inner_text()[:400])
+    antes = g["SEMILLA"]["parcelas"]; g["SEMILLA"]["parcelas"] = [{**x, **({"lat": 22.8, "lng": -102.58} if x["id"] == "p-sf3" else {"lat": 22.773, "lng": -102.58} if x["id"] == "p-sf7" else {})} for x in antes]
+    U = abre("Trabajador", "5503"); nombres = lambda: U.locator(".parcela-card .pc-name").all_inner_texts(); orden = nombres()
+    U.get_by_role("button", name="Usar mi ubicación").click(); U.wait_for_timeout(700)
+    caso("si el teléfono no da la ubicación, lo dice y la lista queda como estaba: no se inventa una", "Escoge la parcela de la lista" in U.locator("body").inner_text() and nombres() == orden and U.locator(".pc-dist").count() == 0, [U.locator("body").inner_text()[:500], nombres()])
+    U.context.grant_permissions(["geolocation"]); U.context.set_geolocation({"latitude": 22.77, "longitude": -102.58}); U.get_by_role("button", name="Usar mi ubicación").click(); U.wait_for_timeout(900); tx = U.locator("body").inner_text()
+    caso("con su ubicación, primero la más cercana y a cuánto queda; de las que no se sabe, nada", nombres()[:2] == ["SAN INVENTADO 7", "SAN INVENTADO 3"] and [t.split("\n")[0] for t in U.locator(".pc-dist").all_inner_texts()] == ["334 m", "3.3 km"] and "NaN" not in tx and "de las demás no se sabe" in tx, [nombres(), U.locator(".pc-dist").all_inner_texts()])
+    caso("y nada tronó escogiendo por cercanía", not U.errs, U.errs[:2]); U.context.close(); g["SEMILLA"]["parcelas"] = antes
     ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("carla"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="CARLA INVENTADA").click(); E.wait_for_timeout(400)
     caso("al encargado se le ofrece lo último de ESA persona", E.locator(".igual-ultima").count() == 1 and "Riego en SAN INVENTADO 10" in E.locator(".igual-ultima").inner_text())
     E.evaluate("p => window.__agroIr(p)", "home"); E.wait_for_timeout(300); ir(E, "registrar-actividad"); E.get_by_placeholder("Buscar a la persona…").fill("beto"); E.wait_for_timeout(200); E.locator(".parcela-card", has_text="BETO INVENTADA").click(); E.wait_for_timeout(400)

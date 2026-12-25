@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (394: 394 corregidos, 43 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (395: 395 corregidos, 44 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -503,6 +503,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 392 | Papeles | La misma factura costaba distinto según por dónde entrara: por Papeles y por Mensajes perdía su IVA, a nombre de quién venía y de qué era | P2 | Corregido **sin publicar**: Las tres puertas usan el mismo lector y arman el mismo gasto. |
 | 393 | Papeles | Una factura a crédito quedaba como pagada por Papeles y por Mensajes, y Deudas no la pedía | P2 | Corregido **sin publicar**: Queda como fiada, se dice, y Deudas pide capturar lo que se debe. |
 | 394 | Importar documentos | La urea con su flete en la misma factura quedaba como transporte y nadie preguntaba si entró al almacén | P3 | Corregido **sin publicar**: Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar. |
+| 395 | Captura del trabajador | «Usar mi ubicación» enseñaba «NaNkm» en todas las parcelas, y si el teléfono no daba la ubicación la app suponía una en Sonora | P2 | Corregido **sin publicar**: Usa la ubicación escrita en la parcela o el centro de su límite en el mapa. De la que no se sabe no se inventa, y si no se sabe de ninguna no se ofrece el botón. |
 
 ## Lo que no se pudo ejecutar y por qué
 

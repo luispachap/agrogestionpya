@@ -258,6 +258,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   siguiente), en horas y en pesos: «lo que un plan hecho de víspera podría ahorrar». Aparte y sin contar: después de la
   última tarea, la comida entre cortes y lo aclarado con otra causa; «espera» aclarada = confirmada, sin aclarar = posible.
   Sólo informa; ningún módulo de dinero lo lee (hay prueba). Es grueso hasta que haya registro en tiempo real: se dice.
+- **`src/cercania.js` y `partes/cercania.jsx`: ¿QUÉ PARCELA TENGO MÁS CERCA? (25 dic).** «Usar mi ubicación» en la captura de planta, cuadrilla y externo. Una parcela está donde se le escribió o en el centro
+  de su límite del mapa; de la que no se sabe no se inventa (va al final, sin distancia), y si no se sabe de ninguna el botón no sale. Si el teléfono no da la ubicación se dice y la lista queda como estaba:
+  antes se suponía una en Sonora y cada parcela decía «NaNkm». Recorrido: `facilidad`.
 - **`src/gps.js`: CHECAR DESDE EL TELÉFONO PROPIO (Luis, 22 nov; construido el 23 nov).** Un administrador activa a la
   persona en su ficha (`checaConGps: "si"`, `ranchoId` = su rancho de siempre); al salir de su cuenta en el teléfono de esa
   persona, el encargado lo liga COMO SUYO (la persona escribe su PIN → `vinculo.soloDe`). Ahí sólo ella checa, con su

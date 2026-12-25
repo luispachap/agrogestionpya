@@ -129,6 +129,7 @@ nueva se escribe en su área y aquí sólo su renglón. Esta lista es para encon
 - `src/espera.js`: EL TIEMPO ESPERANDO TAREA
 - El descanso entre cortes se dice UNA vez («siempre es descanso», regla `descanso_cortes`)
 - `src/gps.js`: CHECAR DESDE EL TELÉFONO PROPIO .
+- `src/cercania.js`: la parcela más cercana; de la que no se sabe dónde está no se inventa
 - EL MISMO DÍA EN TODAS LAS PANTALLAS (`src/hoy.js`, `src/diaDeCadaQuien.js`); lo que se hizo en varios días, `src/loTrabajado.js`
 
 ### Pagos al personal, préstamos, prestaciones, bajas, salarios y cuenta de los socios → `docs/reglas/pagos.md`

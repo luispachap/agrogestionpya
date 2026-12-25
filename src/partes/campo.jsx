@@ -4,7 +4,8 @@ import { cultivoDeParcela } from "../ciclos.js";
 import { revisarHorometro, ultimaLecturaDe, compararConsumo } from "../maquinaria.js";
 import { unico, fechaDicha, periodoCorto, enPlural } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
-import { fmtN, distKm, fmt, vivos, fechaCorta, diasConNombre } from "../calculos";
+import { fmtN, fmt, vivos, fechaCorta, diasConNombre } from "../calculos";
+import { useCercania, Distancia } from "./cercania.jsx";
 import { trabajosDe } from "../porPersona.js";
 import { lugarDeActividad } from "../acomodoRaya.js";
 import { diaDeCadaQuien, diasSinDecir } from "../diaDeCadaQuien.js";
@@ -90,8 +91,6 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
   const FORM0 = { parcelaId: "", tipo: "", horas_trab: 8, maquinariaId: "", insumos: [], observaciones: "", fecha: null, extras: {}, cosechaCant: "", cosechaUnidad: "kg", hectareas_trab: "" };
   const [form, setForm] = useState(FORM0);
   const [insTmp, setInsTmp] = useState({ id: "", cantidad: "" });
-  const [gps, setGps] = useState(null);
-  const [gpsLoading, setGpsLoading] = useState(false);
   const [enviado, setEnviado] = useState(false);
   const [fechaOpc, setFechaOpc] = useState(false);
   // ¿Este trabajador es cabo? (puede pasar lista de sus compañeros)
@@ -101,17 +100,8 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
   const mes = mesActual();
   const sugerencia = parcelaSel ? getSugerencia(parcelaSel, mes) : null;
 
-  const obtenerGPS = () => {
-    setGpsLoading(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => { setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsLoading(false); },
-        () => { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); },
-        { timeout: 5000 }
-      );
-    } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
-  };
-  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas).filter(p => p && p.activo !== false);
+  const cerca = useCercania({ parcelas: data.parcelas, eventos: data.eventos });
+  const parcOrd = cerca.lista.map(x => x.parcela);
 
   const tiposBase = [
     { label: "Preparación de suelo", icon: "🚜" }, { label: "Siembra", icon: "🌱" }, { label: "Fertilización", icon: "🧪" },
@@ -264,7 +254,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
     }
     form.insumos.forEach(i => setInv(i.id, -i.cantidad, null, { parcelaId: form.parcelaId, fecha: form.fecha || today() }));
     setEnviado(true);
-    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); setGps(null); }, 2800);
+    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); cerca.olvida(); }, 2800);
   };
 
   if (enviado) return (
@@ -316,12 +306,9 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
             <div className="big-question">¿Dónde trabajaste?</div>
             <div className="big-sub">Selecciona la parcela</div>
             {(() => { const u = ultimaDe(data.actividades, data.parcelas, session.id); return <IgualQueLaUltima ultima={u} onUsar={() => { setForm(f => ({ ...f, parcelaId: u.parcelaId, tipo: u.tipo })); setPaso(3); }} />; })()}
-            {!gps
-              ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar mi ubicación"}</button>
-              : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"} — más cercanas primero</div>}
+            {cerca.control}
             <BuscarEnLista lista={parcOrd} valor={busca} onCambio={setBusca} que="la parcela" />
-            {parcOrd.filter(p => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
-              const dist = gps ? distKm(gps.lat, gps.lng, p.lat, p.lng) : null;
+            {cerca.lista.filter(({ parcela: p }) => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(({ parcela: p, km }) => {
               const sug = getSugerencia(p, mes);
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
@@ -332,7 +319,7 @@ export function TrabReg({ data, add, upd, setInv, session, online, onLogout, onN
                     <AvisoReentrada data={data} parcelaId={p.id} />
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
-                  {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span><span style={{ fontSize: 10, color: "var(--muted)" }}>de aquí</span></div>}
+                  <Distancia km={km} />
                 </div>
               );
             })}
@@ -616,8 +603,6 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
   const [form, setForm] = useState(FORM0);
   const [insTmp, setInsTmp] = useState({ id: "", cantidad: "" });
   const [enviado, setEnviado] = useState(false);
-  const [gps, setGps] = useState(null);
-  const [gpsLoading, setGpsLoading] = useState(false);
   const [fechaOpc, setFechaOpc] = useState(false);
   const tiposAct = [
     { label: "Siembra", icon: "🌱" }, { label: "Cosecha", icon: "🌾" }, { label: "Deshierbe", icon: "🌿" },
@@ -627,17 +612,8 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
   const calcMO = () => form.modalidad === "jornal" ? form.personas * form.tarifa + form.flete : form.modalidad === "tarea" ? form.tarifa + form.flete : form.tarifa * form.unidades + form.flete;
   const parcelaSel = data.parcelas.find(p => p.id === form.parcelaId);
   const sugerencia = parcelaSel ? getSugerencia(parcelaSel, mesActual()) : null;
-  const obtenerGPS = () => {
-    setGpsLoading(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => { setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsLoading(false); },
-        () => { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); },
-        { timeout: 5000 }
-      );
-    } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
-  };
-  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat, a.lng) - distKm(gps.lat, gps.lng, b.lat, b.lng)) : data.parcelas).filter(p => p && p.activo !== false);
+  const cerca = useCercania({ parcelas: data.parcelas, eventos: data.eventos });
+  const parcOrd = cerca.lista.map(x => x.parcela);
 
   const yaRegistrado = yaEstaEnCuadrillas(data.eventos, session.id, form.fecha || today());
   const enviar = () => {
@@ -668,7 +644,7 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
     }
     form.insumos.forEach(i => setInv(i.id, -i.cantidad, null, { parcelaId: form.parcelaId, fecha: form.fecha || today() }));
     setEnviado(true);
-    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); setGps(null); }, 2800);
+    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); cerca.olvida(); }, 2800);
   };
 
   if (enviado) return <div className="success-screen"><div className="success-circle">✓</div><div className="success-title">¡Registrado!</div><div className="success-sub">{!online ? "Guardado offline — se sincronizará pronto" : `Jornada de ${session.nombre}`}</div></div>;
@@ -691,12 +667,9 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
           <>
             <div className="big-question">¿En qué parcela?</div>
             <div className="big-sub">Selecciona dónde trabajaron</div>
-            {!gps
-              ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar ubicación"}</button>
-              : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"}</div>}
+            {cerca.control}
             <BuscarEnLista lista={parcOrd} valor={busca} onCambio={setBusca} que="la parcela" />
-            {parcOrd.filter(p => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(p => {
-              const dist = gps ? distKm(gps.lat, gps.lng, p.lat, p.lng) : null;
+            {cerca.lista.filter(({ parcela: p }) => coincide(busca, p.nombre, subDeParcela(p, data.ranchos))).map(({ parcela: p, km }) => {
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
@@ -707,7 +680,7 @@ export function CuadrillaReg({ data, add, upd, setInv, session, online, onLogout
                     <AvisoReentrada data={data} parcelaId={p.id} />
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
-                  {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span></div>}
+                  <Distancia km={km} />
                 </div>
               );
             })}
@@ -936,8 +909,6 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
   useEffect(() => { if (tarifaBase !== "") setForm(f => (f.tarifa === "" ? { ...f, tarifa: tarifaBase } : f)); }, [tarifaBase]);
   const [insTmp, setInsTmp] = useState({ id: "", cantidad: "" });
   const [enviado, setEnviado] = useState(false);
-  const [gps, setGps] = useState(null);
-  const [gpsLoading, setGpsLoading] = useState(false);
   const [fechaOpc, setFechaOpc] = useState(false);
   const tiposAct = [
     { label: "Siembra", icon: "🌱" }, { label: "Cosecha", icon: "🌾" }, { label: "Deshierbe", icon: "🌿" },
@@ -947,17 +918,7 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
   const calcMO = () => form.modalidad === "jornal" ? form.tarifa : form.modalidad === "tarea" ? form.tarifa : form.tarifa * form.unidades;
   const parcelaSel = data.parcelas.find(p => p.id === form.parcelaId);
   const sugerencia = parcelaSel ? getSugerencia(parcelaSel, mesActual()) : null;
-  const obtenerGPS = () => {
-    setGpsLoading(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        pos => { setGps({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setGpsLoading(false); },
-        () => { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); },
-        { timeout: 5000 }
-      );
-    } else { setGps({ lat: 29.090, lng: -111.043, simulado: true }); setGpsLoading(false); }
-  };
-  const parcOrd = (gps ? [...data.parcelas].sort((a, b) => distKm(gps.lat, gps.lng, a.lat || 29.09, a.lng || -111.04) - distKm(gps.lat, gps.lng, b.lat || 29.09, b.lng || -111.04)) : data.parcelas).filter(p => p && p.activo !== false);
+  const cerca = useCercania({ parcelas: data.parcelas, eventos: data.eventos });
 
   const enviar = () => {
     const mo = calcMO();
@@ -977,7 +938,7 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
     });
     form.insumos.forEach(i => setInv(i.id, -i.cantidad, null, { parcelaId: form.parcelaId, fecha: form.fecha || today() }));
     setEnviado(true);
-    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); setGps(null); }, 2800);
+    setTimeout(() => { setEnviado(false); setPaso(1); setForm(FORM0); cerca.olvida(); }, 2800);
   };
 
   if (enviado) return <div className="success-screen"><div className="success-circle">✓</div><div className="success-title">¡Registrado!</div><div className="success-sub">{!online ? "Guardado offline" : `Jornada de ${session.nombre.split(" ")[0]}`}</div></div>;
@@ -999,11 +960,8 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
           <>
             <div className="big-question">¿En qué parcela?</div>
             <div className="big-sub">Selecciona dónde trabajaste</div>
-            {!gps
-              ? <button className="btn btn-outline mb-3" onClick={obtenerGPS} disabled={gpsLoading}>{gpsLoading ? <><span className="spinner" />&nbsp;Localizando...</> : "Usar ubicación"}</button>
-              : <div className="gps-chip mb-3"><Ic e="📍" /> {gps.simulado ? "Ubicación demo" : "GPS activo"}</div>}
-            {parcOrd.map(p => {
-              const dist = gps ? distKm(gps.lat, gps.lng, p.lat || 29.09, p.lng || -111.04) : null;
+            {cerca.control}
+            {cerca.lista.map(({ parcela: p, km }) => {
               const sug = getSugerencia(p, mesActual());
               return (
                 <div key={p.id} className={`parcela-card${form.parcelaId === p.id ? " active" : ""}`} onClick={() => { setForm(f => ({ ...f, parcelaId: p.id })); setPaso(2); }}>
@@ -1013,7 +971,7 @@ export function ExternoReg({ data, add, setInv, session, online, onLogout }) {
                     <div className="pc-sub">{[cultivoDeParcela(p, data.siembras) || "Sin cultivo", Number(p.hectareas) > 0 ? `${p.hectareas} ha` : ""].filter(Boolean).join(" · ")}</div>
                     {sug && <div className="pc-tag"><Ic e="💡" /> {sug.actividad} este mes</div>}
                   </div>
-                  {dist !== null && <div className="pc-dist"><span style={{ fontSize: 13, fontWeight: 800, color: "var(--accent)" }}>{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}</span></div>}
+                  <Distancia km={km} />
                 </div>
               );
             })}

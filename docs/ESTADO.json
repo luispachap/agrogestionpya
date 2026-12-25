@@ -4392,6 +4392,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Con material en la factura, o con algo que no se reconoce junto a su flete, queda por clasificar."
+  },
+  {
+   "n": 395,
+   "modulo": "Captura del trabajador",
+   "que": "«Usar mi ubicación» enseñaba «NaNkm» en todas las parcelas, y si el teléfono no daba la ubicación la app suponía una en Sonora",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Usa la ubicación escrita en la parcela o el centro de su límite en el mapa. De la que no se sabe no se inventa, y si no se sabe de ninguna no se ofrece el botón."
   }
  ],
  "no_se_pudo": [
