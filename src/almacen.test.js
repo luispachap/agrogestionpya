@@ -214,7 +214,7 @@ test("una_entrada_sin_costo_no_desaparece_del_aviso", () => {
   const r = loQueEntroCuesta([{ cantidad: 40, costo_total: 34720 }, { cantidad: 10 }]);
   assert.equal(r.completo, false);
   assert.equal(r.sinCosto.length, 1);
-  assert.ok(r.dice.includes("No es que hayan costado cero"));
+  assert.ok(r.dice.includes("No es que haya costado cero"));
 });
 
 test("cuando_todo_trae_costo_no_inventa_un_aviso", () => {

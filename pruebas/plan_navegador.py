@@ -47,7 +47,7 @@ with sync_playwright() as p:
     # ── 1. Planear la víspera ──
     ir(pg, "eldia"); pg.get_by_role("button", name="Reparto").first.click(); pg.wait_for_timeout(300)
     t = plano(pg.locator(".plan-mandado").inner_text())
-    caso("el plan mandado de hoy sale con sus dos personas y avisa que no es asistencia ni pago", "2 tarea(s) para 2 persona(s)" in t and "ANA INVENTADA" in t and "BETO INVENTADO" in t and "CARO" not in t and "no genera pagos ni costos" in t, t)
+    caso("el plan mandado de hoy sale con sus dos personas y avisa que no es asistencia ni pago", "2 tareas para 2 personas" in t and "ANA INVENTADA" in t and "BETO INVENTADO" in t and "CARO" not in t and "no genera pagos ni costos" in t, t)
     pg.locator("textarea").first.fill("Mañana Dani se va a la Parcela Dos a regar."); pg.get_by_role("button", name="Ver el reparto").click(); pg.wait_for_timeout(400)
     pg.get_by_role("button", name="Mandarla").first.click(); pg.wait_for_timeout(400)
     nuevas = [i for i in datos(pg)["ind"] if i.get("asignadoA") == "t-dani"]
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     ind = datos(pg)["ind"]; vieja = [i for i in ind if i["id"] == "i-beto"][0]; nueva = [i for i in ind if i.get("cambioDe") == "i-beto"]
     caso("cambiar de parcela deja lo anterior guardado y lo nuevo apuntando a lo anterior, con quién y por qué", vieja["estado"] == "cambiada" and vieja["parcelaId"] == "pa" and len(nueva) == 1 and nueva[0]["parcelaId"] == "pb" and nueva[0]["cambio"]["por"] == "ENCARGADO DE PRUEBA" and nueva[0]["cambio"]["motivo"] == "la uno amaneció mojada", {"vieja": vieja.get("estado"), "nueva": nueva})
     t = plano(pg.locator(".plan-mandado").inner_text())
-    caso("la pantalla enseña el cambio y cuenta que hubo uno", "CAMBIO: ahora en Parcela Dos" in t and "1 cambio(s) guardado(s)" in t, t)
+    caso("la pantalla enseña el cambio y cuenta que hubo uno", "CAMBIO: ahora en Parcela Dos" in t and "1 cambio guardado" in t, t)
     ir(pg, "checador"); teclea(pg, "9033")
     t = plano(pg.locator(".chk-aviso").inner_text())
     caso("Beto, al checar, ve el plan ya cambiado y ya no sale como compañero de Ana", "BETO INVENTADO" in t and "CAMBIO: ahora en Parcela Dos" in t and "Con ANA" not in t, t)

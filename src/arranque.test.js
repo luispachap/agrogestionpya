@@ -73,7 +73,7 @@ test("el_inventario_inicial_es_un_conteo_con_fecha_lugar_y_responsable", () => {
   assert.equal(revisarConteoInicial(bueno).ok, true);
   const malo = revisarConteoInicial({ fecha: "2026-12-01", renglones: [{ insumoId: "i1", contado: "" }] });
   assert.equal(malo.ok, false);
-  assert.deepEqual(malo.falta, ["dónde se contó", "quién contó", "1 artículo(s) sin cantidad contada (cero se escribe: 0)"]);
+  assert.deepEqual(malo.falta, ["dónde se contó", "quién contó", "1 artículo sin cantidad contada (cero se escribe: 0)"]);
 });
 
 test("un_saldo_inicial_no_se_inventa_lleva_corte_responsable_y_evidencia", () => {

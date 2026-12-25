@@ -15,7 +15,7 @@
 //  Sus pruebas están en src/maquinaria.test.js.
 // ============================================================
 
-import { sumarDinero, multiplicarDinero, diasEntre, fechaDicha } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, diasEntre, fechaDicha, enPlural } from "./calculos.js";
 
 // Un número, o null si NO se capturó.
 //
@@ -61,7 +61,7 @@ export function revisarHorometro({ lectura, lecturaAnterior, fecha, fechaAnterio
   if (dias !== null && delta > dias * 24) {
     return {
       estado: "imposible", marcada: true, horasDelPeriodo: delta,
-      dice: `Van ${delta.toFixed(1)} hr entre las dos lecturas, pero sólo pasaron ${dias} día(s): no caben en el calendario.`,
+      dice: enPlural(`Van ${delta.toFixed(1)} hr entre las dos lecturas, pero sólo pasaron ${dias} día(s): no [cabe|caben] en el calendario.`),
     };
   }
 
@@ -130,7 +130,7 @@ export function compararConsumo({ maquina, labor, litros, horas, historial }) {
   if (!suficiente) {
     return {
       hay: true, actual, promedio: null, sobre,
-      dice: `${nombreMaq} en ${nombreLab} viene en ${actual} L/h. Todavía no hay con qué compararlo: van ${sobre} actividad(es) de ${nombreLab} con datos completos, y hacen falta 3.`,
+      dice: enPlural(`${nombreMaq} en ${nombreLab} viene en ${actual} L/h. Todavía no hay con qué compararlo: van ${sobre} actividad(es) de ${nombreLab} con datos completos, y hacen falta 3.`),
     };
   }
   const dif = Math.round((actual - promedio) * 100) / 100;

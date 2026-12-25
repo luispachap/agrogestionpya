@@ -38,7 +38,7 @@ test("si_la_nube_trae_una_tabla_vacia_lo_local_no_se_toca", () => {
 test("sin_cuenta_ligada_la_cola_espera_y_lo_dice_en_vez_de_gastar_intentos", () => {
   const p = planDeSubida({ nubeConfigurada: true, enLinea: true, hayCuenta: false, pendientes: 7 });
   assert.equal(p.subir, false); assert.equal(p.motivo, "sin_cuenta");
-  assert.match(p.dice, /7 captura\(s\).*SIN subir/);
+  assert.match(p.dice, /7 capturas.*SIN subir/);
   assert.equal(planDeSubida({ nubeConfigurada: true, enLinea: false, hayCuenta: true, pendientes: 2 }).motivo, "sin_senal");
   assert.equal(planDeSubida({ nubeConfigurada: true, enLinea: true, hayCuenta: true, pendientes: 2 }).subir, true);
   assert.equal(planDeSubida({ nubeConfigurada: true, enLinea: true, hayCuenta: false, pendientes: 0 }).dice, "");

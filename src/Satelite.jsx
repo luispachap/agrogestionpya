@@ -12,7 +12,7 @@
 //   · que nada suene a diagnóstico: dice cuánto cambió, no por qué.
 //  La cuenta vive en `satelite.js`; la red, en `lectorSatelite.js`.
 // ============================================================
-import { fechaDicha } from "./calculos.js";
+import { fechaDicha, enPlural } from "./calculos.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { puntosParaVisitar, nuevaVisita } from "./visitas.js";
 import { INDICES, ESTADOS, ADVERTENCIAS, CREDITO, RESOLUCION_M, calcularIndice, pintarIndice, pintarColor, guardarLectura, lecturasDe, serieDe, compararFechas, periodoDeAnalisis, sirveParaSerie } from "./satelite.js";
@@ -158,7 +158,7 @@ export default function PanelSatelite({ L, mapa, parcela, limite, desdeDelCiclo,
       {periodo.recortado && <div className="mp-nota">El ciclo empezó hace más de un año: se enseña el último año.</div>}
       <Linea serie={serie} periodo={periodo} ind={ind} dia={dia} otra={comparando ? otra : null} onTocar={tocar} />
       {serie.dudosas.length > 0 && <div className="mp-ojo">{serie.dudosas.map(corto).join(", ")}: {serie.dudosas.length === 1 ? "se sale" : "se salen"} de sus fechas vecinas, que entre sí coinciden. Lo más común es una nube delgada o bruma que el satélite no marcó. No se quitó ni se corrigió: mírala en «Color real» antes de creerle.</div>}
-      <div className="mp-nota">{serie.puntos.length} fecha(s) con lectura completa{serie.sinUsar.length ? `; ${serie.sinUsar.length} no entran a la línea (nube, sombra o lectura parcial)` : ""}. Entre dos puntos no hay dato: la línea sólo los une.</div>
+      <div className="mp-nota">{serie.puntos.length}{enPlural(" fecha(s) con lectura completa", serie.puntos.length)}{serie.sinUsar.length ? `; ${serie.sinUsar.length} no entran a la línea (nube, sombra o lectura parcial)` : ""}. Entre dos puntos no hay dato: la línea sólo los une.</div>
     </>}
     {escenas && escenas.length > 0 && <div className="mp-tira" ref={tira}>{escenas.map(e => { const l = porDia.get(e.fecha), est = l?.indices?.[indice]?.estado;
       return (<button key={e.id} className={`mp-fecha${dia === e.fecha ? " activa" : ""}${comparando && otra === e.fecha ? " otra" : ""}`} aria-label={`Pasada del ${DIA(e.fecha)}`} onClick={() => tocar(e.fecha)}>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { merma as registrarMerma, contar as registrarConteo, estadoDelAlmacen, resumenDeAjustes, CAUSAS_AJUSTE, NAVE as ALMACEN_PRINCIPAL } from "../movimientos.js";
 import { compararConteo, loQueFaltaContar, CAUSAS_MERMA } from "../almacen.js";
-import { fmt, fmtN, fechaDicha } from "../calculos";
+import { fmt, fmtN, fechaDicha, enPlural } from "../calculos";
 import { today, quienDe, YMas } from "../piezas.jsx";
 
 // «Dile a la app» ya no es una pantalla aparte: es la conversación con AgroGestión dentro de Mensajes
@@ -128,7 +128,7 @@ function AlmacenVales({ data, add, session, onClose }) {
             {resumen.lista.length === 0 && <div className="text-sm text-muted">No hay mermas ni diferencias de conteo registradas.</div>}
             {Object.entries(resumen.porCausa).map(([k, v]) => <div key={k} className="mo-act"><span>{CAUSAS_AJUSTE[k] || k}</span><span /><b>{fmt(v)}</b></div>)}
             {resumen.sinSaber > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{fmt(resumen.sinSaber)} está en "no se sabe": ése es el que hay que bajar.</div>}
-            {resumen.sobrantes.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{resumen.sobrantes.length} conteo(s) encontraron MÁS de lo que decía el sistema: entró algo que nadie capturó.</div>}
+            {resumen.sobrantes.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{resumen.sobrantes.length}{enPlural(" conteo(s) [encontró|encontraron] MÁS de lo que decía el sistema: entró algo que nadie capturó.", resumen.sobrantes.length)}</div>}
           </div>
           {resumen.lista.slice().reverse().slice(0, 30).map(a => (
             <div key={a.ev} className="card"><div className="flex-b"><b>{a.articulo}</b><b style={{ color: a.diferencia < 0 ? "var(--red)" : undefined }}>{a.diferencia > 0 ? "+" : ""}{fmtN(a.diferencia)} {a.unidad}</b></div>

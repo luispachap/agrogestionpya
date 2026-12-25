@@ -86,7 +86,7 @@ with sync_playwright() as p:
     punto(pg, 22.9005, -102.7005); pg.wait_for_timeout(200)
     pg.locator(".mp-herramientas .btn-accent").click(); pg.wait_for_timeout(600)
     ev = de(pg, "limite_geo"); f = pg.locator(".mp-hoja").inner_text()
-    caso("corregir un límite es otro evento y el anterior queda guardado", len(ev) == 2 and len(ev[1]["datos"]["anillo"]) == 5 and "1 trazo(s) anterior(es) guardados" in f, plano(f)[-420:])
+    caso("corregir un límite es otro evento y el anterior queda guardado", len(ev) == 2 and len(ev[1]["datos"]["anillo"]) == 5 and "1 trazo anterior guardado" in f, plano(f)[-420:])
     # quitar pide motivo
     pg.get_by_role("button", name="Quitar límite").click(); pg.get_by_role("button", name="Quitar", exact=True).click(); pg.wait_for_timeout(300)
     caso("quitar un límite sin decir por qué no se hace", "Falta decir por qué se quita" in pg.locator(".mp-arriba").inner_text() and len(de(pg, "limite_geo")) == 2)
@@ -101,9 +101,9 @@ with sync_playwright() as p:
     caso("las capas avisan que la imagen de fondo no es de hoy", "no dice cómo está hoy el cultivo" in pg.locator(".mp-hoja").inner_text())
     pg.get_by_label("Archivo con límites").set_input_files(str(d / "ranchos.kml")); pg.wait_for_timeout(700)
     f = pg.locator(".mp-hoja").inner_text()
-    caso("el archivo se lee en el aparato: figuras con su medida, y lo que no es polígono se dice", "ranchos.kml" in f and "2 figura(s)" in f and "4.54 ha medidas" in f and "1 marca(s) del archivo son puntos o rutas" in f and "se llama igual que una parcela: confirma" in f, plano(f)[:700])
+    caso("el archivo se lee en el aparato: figuras con su medida, y lo que no es polígono se dice", "ranchos.kml" in f and "2 figuras" in f and "4.54 ha medidas" in f and "1 marca del archivo es punto o ruta" in f and "se llama igual que una parcela: confirma" in f, plano(f)[:700])
     caso("la figura que se llama igual llega sugerida; la otra, sin parcela; nada guardado aún", pg.get_by_label("Parcela de la figura 1").input_value() == "parcela:p2" and pg.get_by_label("Parcela de la figura 2").input_value() == "" and len(de(pg, "limite_geo")) == 2)
-    pg.get_by_role("button", name="Guardar 1 límite(s)").click(); pg.wait_for_timeout(700)
+    pg.get_by_role("button", name="Guardar 1 límite").click(); pg.wait_for_timeout(700)
     ev = de(pg, "limite_geo"); u = ev[-1]["datos"]
     caso("se guarda sólo lo que la persona asignó, con el nombre del archivo", len(ev) == 3 and u["de"]["id"] == "p2" and u["fuente"] == "archivo" and u["archivo"] == "ranchos.kml", {k: v for k, v in u.items() if k != "anillo"})
     caso("el mapa ya tiene las dos parcelas", "2 de 2 parcelas con límite" in pg.locator(".mp-pagina").inner_text())

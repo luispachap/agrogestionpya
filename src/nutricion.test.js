@@ -99,7 +99,7 @@ test("la_orden_de_la_semana_multiplica_dosis_por_hectareas_y_la_lista_de_compra_
   assert.deepEqual(c.grupos.map(g => g.id), ["fertilizante", "enraizador"], "separado por clase de producto");
   assert.deepEqual(c.sinHectareas, ["PARCELA SIN MEDIR"]);
   const txt = textoDeCompra(o.evento.datos, c);
-  assert.match(txt, /Fosfonitrato: 4 bulto\(s\) de 50 kg/); assert.doesNotMatch(txt, /\$|18/, "sin precios");
+  assert.match(txt, /Fosfonitrato: 4 bultos de 50 kg/); assert.doesNotMatch(txt, /\$|18/, "sin precios");
   assert.equal(ordenDeLaSemana({ semana: "2026-12-07", renglones: [{ parcelaId: "p1", nombre: "Urea", dosis: "" }], ...ahora() }).ok, false);
 });
 

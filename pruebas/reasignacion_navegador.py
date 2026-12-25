@@ -71,7 +71,7 @@ with sync_playwright() as p:
     caso("el plan original de los cuatro se conserva tal cual, marcado como cambiado", len(ind) == 11 and all(i["estado"] == "cambiada" and i["parcelaId"] == "sf4" and "a deshierbar San Felipe 4" in i["resumen"] for i in viejas), [(i["id"], i["estado"], i["parcelaId"]) for i in viejas])
     caso("y cada renglón nuevo apunta al anterior, con quién lo cambió, cuándo y por qué", len(nuevas) == 4 and sorted(i["cambioDe"] for i in nuevas) == ["s4", "s5", "s6", "s7"] and all(i["parcelaId"] == "p53" and i["cambio"]["por"] == "ENCARGADO DE PRUEBA" and i["cambio"]["motivo"] == "Se descompuso la desbrozadora" and i["cambio"]["cuando"] for i in nuevas), nuevas[:1])
     t = plano(pg.locator(".plan-mandado").inner_text())
-    caso("el plan mandado sigue siendo de siete tareas para siete personas", "7 tarea(s) para 7 persona(s)" in t and "4 cambio(s) guardado(s)" in t, t[:300])
+    caso("el plan mandado sigue siendo de siete tareas para siete personas", "7 tareas para 7 personas" in t and "4 cambios guardados" in t, t[:300])
 
     # ── 4. Y los manda de verdad a La 53 ──
     ir(pg, "reparto")
@@ -90,7 +90,7 @@ with sync_playwright() as p:
     # ── 6. La jornada: lo que se planeó, lo que se cambió y lo que pasó ──
     ir(pg, "eldia"); pg.get_by_role("button", name="Jornada").click(); pg.wait_for_timeout(500)
     t = pg.locator(".jornada").inner_text()
-    caso("la jornada cuenta siete tareas y dice que el plan tuvo cuatro cambios", "De 7 tarea(s) mandadas: 0 marcadas como hechas, 7 con trabajo registrado sin marcar terminada y 0 sin evidencia" in t and "El plan tuvo 4 cambio(s) en el día" in t, plano(t)[:420])
+    caso("la jornada cuenta siete tareas y dice que el plan tuvo cuatro cambios", "De 7 tareas mandadas: 0 marcadas como hechas, 7 con trabajo registrado sin marcar terminada y 0 sin evidencia" in t and "El plan tuvo 4 cambios en el día" in t, plano(t)[:420])
     filas = pg.locator(".jornada-tarea"); nombres = [f.locator("b").first.inner_text() for f in filas.all()]
     caso("cada trabajador sale UNA vez en lo planeado", filas.count() == 7 and sorted(nombres) == sorted(w["nombre"] for w in GENTE), nombres)
     cambios = pg.locator(".jornada-cambio"); tc = [plano(c.inner_text()) for c in cambios.all()]

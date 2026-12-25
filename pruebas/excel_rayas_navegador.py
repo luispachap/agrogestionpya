@@ -115,7 +115,7 @@ with sync_playwright() as p:
     tab(pg, "Bandeja"); pg.get_by_label("Escoger archivos para importar").set_input_files([str(d / "libreta lunes.csv")])
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); pg.wait_for_timeout(800)
     pg.get_by_label("Abrir libreta lunes.csv").click(); pg.wait_for_timeout(600); m = pg.locator(".modal-sheet").inner_text()
-    caso("un día que ya llegó por otro papel se avisa antes de incorporar", "1 día(s) de este documento ya están en el histórico por otra fuente (30 sep 2024; de Lista de Rayas inventada.xlsx)" in m and "el día cuenta una sola vez" in m, plano(m)[:700])
+    caso("un día que ya llegó por otro papel se avisa antes de incorporar", "1 día de este documento ya está en el histórico por otra fuente (30 sep 2024; de Lista de Rayas inventada.xlsx)" in m and "el día cuenta una sola vez" in m, plano(m)[:700])
     if pg.get_by_role("button", name="Marcar todos").count(): pg.get_by_role("button", name="Marcar todos").click()
     pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(1200)
     if pg.locator(".modal-sheet").count(): pg.locator(".modal-sheet").get_by_label("Cerrar documento").click(); pg.wait_for_timeout(300)

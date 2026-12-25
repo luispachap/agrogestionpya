@@ -93,7 +93,7 @@ with sync_playwright() as p:
     caso("pasa sola a la siguiente que le falta algo", "PARCELA UNO" in t and "PARCELA DOS: guardado" in t, plano(t)[:300])
     caso("de la que no tiene lugar en el mapa se dice, y su cultivo sale del Calendario sin preguntarlo", "No se sabe dónde está en el mapa" in t and "Ajo, del Calendario" in t and pg.get_by_label("Cultivo de PARCELA UNO").count() == 0, plano(t)[:500])
     pg.get_by_role("button", name="Saltar").click(); pg.wait_for_timeout(300); t = hojaR(pg)
-    caso("saltar no guarda nada y, sin otra que le falte, lo dice con la saltada a la mano", "Ya no queda ninguna en esta vuelta" in t and "1 de 2 parcela(s) con límite, hectáreas y cultivo" in t and "PARCELA UNO" in t and "falta límite" in t and len(de(pg, "limite_geo")) == 1, plano(t)[:400])
+    caso("saltar no guarda nada y, sin otra que le falte, lo dice con la saltada a la mano", "Ya no queda ninguna en esta vuelta" in t and "1 de 2 parcelas con límite, hectáreas y cultivo" in t and "PARCELA UNO" in t and "falta límite" in t and len(de(pg, "limite_geo")) == 1, plano(t)[:400])
     pg.get_by_role("button", name="Ir").click(); pg.wait_for_timeout(300)
     caso("la saltada se retoma con un toque", "PARCELA UNO" in hojaR(pg) and "2 de 2" in hojaR(pg))
     # tocar otra parcela en el mapa la escoge (sin abrir su ficha)

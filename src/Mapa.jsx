@@ -15,7 +15,7 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ic } from "./icons.jsx";
-import { fmt, fechaLocal, sumarDias, unico, revisarParcela, fechaDicha } from "./calculos.js";
+import { fmt, fechaLocal, sumarDias, unico, revisarParcela, fechaDicha, enPlural } from "./calculos.js";
 import { guardarLimite, quitarLimite, limitesDe, limiteDe, revisarAnillo, superficieDe, cajaDe, fichaDeParcela, resumenDelMapa, leerArchivoGeografico, sugerirParcela, colorDeCultivo, FUENTES_DE_LIMITE, metrosPorGrado, centroDe } from "./mapa.js";
 import { orillaDesde, cajaAlrededor, pasadasParaLaVarita, TOLERANCIA, BANDAS_DE_LA_VARITA, LADO_M } from "./varita.js";
 import { buscarEscenas, leerRecorte } from "./lectorSatelite.js";
@@ -242,7 +242,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
   const guardar = () => {
     const e = edit, d = datosRef.current;
     const fuente = e.varita ? "varita" : e.gps && e.gps >= e.pts.length ? "gps" : "dibujado";
-    const nota = e.varita ? e.varita.nota(JSON.stringify(e.pts) !== e.varita.orig) : e.gps && fuente === "dibujado" ? `${e.gps} esquina(s) puestas con la ubicación del teléfono` : "";
+    const nota = e.varita ? e.varita.nota(JSON.stringify(e.pts) !== e.varita.orig) : e.gps && fuente === "dibujado" ? enPlural(`${e.gps} esquina(s) puesta(s) con la ubicación del teléfono`) : "";
     const r = guardarLimite({ de: e.de, anillo: e.pts, fuente, precisionM: fuente === "gps" ? e.peor : null, nota, parcelas: d.parcelas || [], ranchos: d.ranchos || [], ...sello() });
     if (!r.ok) { setDice(r.dice); return; }
     add("eventos", r.evento); setEdit(null); setDice(`Límite guardado: ${ha(r.ha)}.`); if (e.de.tipo === "parcela" && !recorridoRef.current) setSel(e.de.id);
@@ -371,7 +371,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
       if (!r.ok) { setDice(`«${f.nombre}»: ${r.dice}`); return; } hechos.push(r.evento);
     }
     hechos.forEach(e => add("eventos", e));
-    setImp(null); setDice(`${hechos.length} límite(s) guardados desde ${imp.archivo}.`);
+    setImp(null); setDice(enPlural(`${hechos.length} límite(s) guardado(s) desde ${imp.archivo}.`));
   };
 
   const nombreDe = (de) => (de.tipo === "parcela" ? parcelas : ranchos).find(x => x.id === de.id)?.nombre || "";
@@ -455,7 +455,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
       {/* abajo: lo que falta, o la parcela tocada, o las herramientas de trazo */}
       {!edit && !imp && !vara && !recorrido && !ficha && panel !== "capas" && (resumen.sinLimite.length > 0 || resumen.total === 0) && <div className={`mp-hoja${panel === "faltan" ? "" : " mp-cerrada"}`}>
         <button className="mp-asa" aria-label="Parcelas sin límite" onClick={() => setPanel(p => (p === "faltan" ? null : "faltan"))}>
-          {resumen.total === 0 ? "Primero da de alta tus ranchos y parcelas" : `${resumen.sinLimite.length} parcela(s) sin límite en el mapa`} <span>{panel === "faltan" ? "▾" : "▴"}</span></button>
+          {resumen.total === 0 ? "Primero da de alta tus ranchos y parcelas" : enPlural(`${resumen.sinLimite.length} parcela(s) sin límite en el mapa`)} <span>{panel === "faltan" ? "▾" : "▴"}</span></button>
         {panel === "faltan" && <>
           <div className="mp-nota">Una parcela sin límite no se dibuja: la app no supone su forma ni su tamaño. {puedeEditar ? "Escoge una para tocarla en la imagen (la app propone su orilla), trazarla esquina por esquina, caminarla con el teléfono, o trae los límites de un archivo (botón de capas, arriba)." : "Los traza un administrador."}</div>
           {resumen.total === 0 && <button className="btn btn-outline" onClick={() => onNav?.("parcelas")}>Ir a Parcelas</button>}
@@ -501,7 +501,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
           <Dato t="Aplicaciones" v={ficha.aplicaciones.n} s={ficha.aplicaciones.ultima && `última ${DIA(ficha.aplicaciones.ultima)}`} />
           <Dato t="Cosechas" v={ficha.cosechas} />
           {veDinero && <Dato t="Costo de actividades" v={fmt(ficha.actividades.costo)} />}
-          {veDinero && <Dato t="Gastos directos" v={fmt(ficha.gastos.total)} s={ficha.gastos.n ? `${ficha.gastos.n} registro(s)` : ""} />}
+          {veDinero && <Dato t="Gastos directos" v={fmt(ficha.gastos.total)} s={ficha.gastos.n ? enPlural(`${ficha.gastos.n} registro(s)`) : ""} />}
         </div>
           {veResultados && fichaMas?.res?.ciclos[0] && (() => { const c = fichaMas.res.ciclos[0]; return (
             <button className="mp-resumen-r" aria-label="Ver los resultados de la parcela" onClick={() => { setCicloP(c.clave); setVista("resultados"); }}>
@@ -510,7 +510,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
         </>}
         {vista === "resultados" && veResultados && <ResultadosDeLaParcela res={fichaMas?.res} cicloK={cicloP} onCiclo={setCicloP} onVerCiclo={(k) => { setCicloK(k); setSel(null); setPanel("ciclo"); }} />}
         {vista === "hecho" && <LoHecho linea={fichaMas?.linea || []} conDinero={veDinero || veResultados} onVerTodo={() => (onIrCon ? onIrCon("panel-parcelas", { parcelaId: sel }) : onNav?.("parcelas"))} />}
-        {ficha.limite && <div className="mp-nota">Límite: {FUENTES_DE_LIMITE[ficha.limite.fuente].toLowerCase()}{ficha.limite.archivo ? ` (${ficha.limite.archivo})` : ""}{ficha.limite.precisionM != null ? `, ±${ficha.limite.precisionM} m` : ""}, por {ficha.limite.quien || "alguien"} el {DIA(ficha.limite.fecha)}{ficha.limite.anteriores.length ? ` · ${ficha.limite.anteriores.length} trazo(s) anterior(es) guardados` : ""}.</div>}
+        {ficha.limite && <div className="mp-nota">Límite: {FUENTES_DE_LIMITE[ficha.limite.fuente].toLowerCase()}{ficha.limite.archivo ? ` (${ficha.limite.archivo})` : ""}{ficha.limite.precisionM != null ? `, ±${ficha.limite.precisionM} m` : ""}, por {ficha.limite.quien || "alguien"} el {DIA(ficha.limite.fecha)}{ficha.limite.anteriores.length ? enPlural(` · ${ficha.limite.anteriores.length} trazo(s) anterior(es) guardado(s)`) : ""}.</div>}
         <div className="mp-fila" style={{ marginTop: 8 }}>
           {ficha.limite && <button className="mp-pildora activa" aria-label="Ver el satélite de esta parcela" onClick={() => { setSat(true); setDice(""); acercar(ficha.limite.anillo, true); }}>Satélite</button>}
           {ficha.limite && <button className="mp-pildora" onClick={() => acercar(ficha.limite.anillo, true)}>Acercar</button>}
@@ -529,7 +529,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
         const ponForm = (k, v) => setRecorrido(y => ({ ...y, form: { ...y.form, [k]: v } }));
         const cerrar = <button className="mp-boton mp-plano" aria-label="Terminar el recorrido" onClick={() => setRecorrido(null)}>✕</button>;
         if (!x) return <div className="mp-hoja" aria-label="Recorrido de parcelas">
-          <div className="mp-cabeza"><div><div className="mp-nombre">{res.completas === res.total ? "Todas completas" : "Ya no queda ninguna en esta vuelta"}</div><div className="mp-sub">{res.completas} de {res.total} parcela(s) con límite, hectáreas y cultivo{res.sinFoto ? ` · ${res.sinFoto} sin foto` : ""}</div></div>{cerrar}</div>
+          <div className="mp-cabeza"><div><div className="mp-nombre">{res.completas === res.total ? "Todas completas" : "Ya no queda ninguna en esta vuelta"}</div><div className="mp-sub">{res.completas} de {res.total}{enPlural(" parcela(s) con límite, hectáreas y cultivo", res.total)}{res.sinFoto ? ` · ${res.sinFoto} sin foto` : ""}</div></div>{cerrar}</div>
           {recorrido.dice && <div className="mp-nota" role="status"><b>{recorrido.dice}</b></div>}
           {recorrido.saltadas.length > 0 && <><div className="mp-hoja-titulo">Las que saltaste</div>
             {recorrido.saltadas.map(id => { const y = listaRec.find(z => z.id === id); return y && <div key={id} className="mp-renglon"><span><b>{y.nombre}</b><small>{y.falta.length ? `falta ${y.falta.join(", ")}` : "ya está completa"}</small></span><button className="mp-pildora" onClick={() => { setRecorrido(z => ({ ...z, saltadas: z.saltadas.filter(w => w !== id) })); irA(id); }}>Ir</button></div>; })}</>}
@@ -567,7 +567,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
       {vara && !edit && <div className="mp-hoja" aria-label="Varita">
         <div className="mp-cabeza">
           <div style={{ minWidth: 0 }}><div className="mp-nombre">{vara.fase === "propuesta" ? `Propuesta: ${ha(vara.res.ha)}` : vara.fase === "buscando" ? "Buscando…" : vara.fase === "no" ? "No salió" : "Toca una parcela"}</div>
-            <div className="mp-sub">{vara.rec?.escena ? `Sentinel-2 del ${DIA(vara.rec.escena.fecha)}${vara.rec.escena.nubesEscena != null ? ` (${vara.rec.escena.nubesEscena} % de nubes)` : ""}${vara.recs.length > 1 ? `, comparada con ${vara.recs.length - 1} fecha(s) más del último año` : ""}` : "Imágenes de satélite abiertas (Copernicus Sentinel-2)"}</div></div>
+            <div className="mp-sub">{vara.rec?.escena ? `Sentinel-2 del ${DIA(vara.rec.escena.fecha)}${vara.rec.escena.nubesEscena != null ? ` (${vara.rec.escena.nubesEscena} % de nubes)` : ""}${vara.recs.length > 1 ? enPlural(`, comparada con ${vara.recs.length - 1} fecha(s) más del último año`) : ""}` : "Imágenes de satélite abiertas (Copernicus Sentinel-2)"}</div></div>
           <button className="mp-boton mp-plano" aria-label="Terminar la varita" onClick={() => { setVara(null); setDice(""); }}>✕</button>
         </div>
         {vara.hecho && vara.fase === "tocar" && <div className="mp-nota" role="status"><b>{vara.hecho}</b></div>}
@@ -616,12 +616,12 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
       </div>}
 
       {imp && <div className="mp-hoja" aria-label="Figuras del archivo">
-        <div className="mp-cabeza"><div><div className="mp-nombre">{imp.archivo}</div><div className="mp-sub">{imp.figuras.length} figura(s) · di de qué parcela es cada una</div></div>
+        <div className="mp-cabeza"><div><div className="mp-nombre">{imp.archivo}</div><div className="mp-sub">{imp.figuras.length}{enPlural(" figura(s) · di de qué parcela es cada una", imp.figuras.length)}</div></div>
           <button className="mp-boton mp-plano" aria-label="Cancelar la importación" onClick={() => setImp(null)}>✕</button></div>
         {imp.avisos.map((a, i) => <div key={i} className="mp-ojo">{a}</div>)}
         {imp.descartadas.map((d, i) => <div key={i} className="mp-ojo">No se leyó «{d.nombre}»: {d.motivo}</div>)}
         {imp.figuras.map((f, i) => <div key={i} className="mp-renglon mp-alto">
-          <span><b>{i + 1}. {f.nombre}</b><small>{ha(f.ha)} medidas{f.huecos.length ? ` · con ${f.huecos.length} hueco(s)` : ""}{f.sugerida ? " · se llama igual que una parcela: confirma" : ""}</small></span>
+          <span><b>{i + 1}. {f.nombre}</b><small>{ha(f.ha)} medidas{f.huecos.length ? enPlural(` · con ${f.huecos.length} hueco(s)`) : ""}{f.sugerida ? " · se llama igual que una parcela: confirma" : ""}</small></span>
           <select className="inp" aria-label={`Parcela de la figura ${i + 1}`} value={f.destino} onChange={e => setImp(x => ({ ...x, figuras: x.figuras.map((y, k) => (k === i ? { ...y, destino: e.target.value, sugerida: false } : y)) }))}>
             <option value="">No importar</option>
             {parcelas.map(p => <option key={p.id} value={`parcela:${p.id}`}>{p.nombre}{limiteDe(limites, "parcela", p.id) ? " (ya tiene límite: lo corrige)" : ""}</option>)}
@@ -629,7 +629,7 @@ export default function MapaAgricola({ data, add, upd, session, onClose, onNav, 
           </select>
         </div>)}
         <div className="mp-fila" style={{ marginTop: 8 }}><button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setImp(null)}>Cancelar</button>
-          <button className="btn btn-accent" style={{ flex: 2 }} onClick={aceptarImportacion}>Guardar {imp.figuras.filter(f => f.destino).length} límite(s)</button></div>
+          <button className="btn btn-accent" style={{ flex: 2 }} onClick={aceptarImportacion}>Guardar {imp.figuras.filter(f => f.destino).length}{enPlural(" límite(s)", imp.figuras.filter(f => f.destino).length)}</button></div>
       </div>}
     </div>
   );

@@ -1,5 +1,6 @@
 // La pantalla «SubirCatalogos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
+import { enPlural } from "../calculos.js";
 import { avisar } from "../avisar.js";
 import { useState, useRef } from "react";
 import { supabaseListo } from "../supabase";
@@ -195,7 +196,7 @@ function SubirCatalogos({ data, add, session, onClose }) {
                 <div key={c} className="confirm-row">
                   <span className="cr-label">{c}</span>
                   <span className="cr-val" style={{ color: r.ok ? "var(--safe)" : "var(--red)" }}>
-                    {r.ok ? (r.omitido ? "— sin datos" : `✓ ${r.cantidad} nuevo(s)${r.repetidos ? ` · ${r.repetidos} ya estaba(n)` : ""}`) : `✗ ${r.error}`}
+                    {r.ok ? (r.omitido ? "— sin datos" : enPlural(`✓ ${r.cantidad} nuevo(s)${r.repetidos ? enPlural(` · ${r.repetidos} ya estaba(n)`) : ""}`)) : `✗ ${r.error}`}
                   </span>
                 </div>
               ))}

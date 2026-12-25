@@ -32,7 +32,7 @@ with sync_playwright() as p:
     pg.evaluate("p => window.__agroIr(p)", "eldia"); pg.wait_for_timeout(600)
     pg.get_by_role("button", name="Jornada").click(); pg.wait_for_timeout(400)
     t = pg.locator(".jornada").inner_text()
-    caso("la jornada dice cuántas tareas se mandaron y qué se sabe de ellas", "De 3 tarea(s) mandadas: 1 marcadas como hechas, 0 con trabajo registrado sin marcar terminada y 2 sin evidencia" in t and "No registra horas, pagos ni costos" in t, plano(t)[:500])
+    caso("la jornada dice cuántas tareas se mandaron y qué se sabe de ellas", "De 3 tareas mandadas: 1 marcada como hecha, 0 con trabajo registrado sin marcar terminada y 2 sin evidencia" in t and "No registra horas, pagos ni costos" in t, plano(t)[:500])
     filas = pg.locator(".jornada-tarea")
     caso("cada tarea dice su estado y con qué se sabe; lo quitado del plan no sale", filas.count() == 3 and "Hecha" in filas.nth(0).inner_text() and "No checó entrada" in filas.nth(1).inner_text() and "No tiene entrada en el checador" in filas.nth(1).inner_text() and "No hay con qué saberlo" in filas.nth(2).inner_text() and "no checa" in filas.nth(2).inner_text(), plano(filas.nth(1).inner_text() + " // " + filas.nth(2).inner_text()))
     caso("las incidencias del día salen en la jornada", "La bomba del pozo tira aceite" in t and "abierta" in t)
@@ -56,7 +56,7 @@ with sync_playwright() as p:
     caso("reabrir pide motivo", "Di por qué se reabre" in pg.locator(".jornada-dice").inner_text())
     pg.get_by_label("Motivo para reabrir").fill("Faltó anotar un avance"); pg.get_by_role("button", name="Reabrir", exact=True).click(); pg.wait_for_timeout(400)
     t = pg.locator(".jornada").inner_text()
-    caso("reabierta, dice quién y por qué, y la foto anterior se conserva", "Reabierta por ENCARGADO DE PRUEBA: «Faltó anotar un avance». Ya tuvo 1 cierre(s)" in t and cuenta(pg)["ev"].count("cierre_jornada") == 1 and "reapertura_jornada" in cuenta(pg)["ev"], plano(t)[-400:])
+    caso("reabierta, dice quién y por qué, y la foto anterior se conserva", "Reabierta por ENCARGADO DE PRUEBA: «Faltó anotar un avance». Ya tuvo 1 cierre" in t and cuenta(pg)["ev"].count("cierre_jornada") == 1 and "reapertura_jornada" in cuenta(pg)["ev"], plano(t)[-400:])
     # Quien no es administrador ni encargado no la cierra (el agrónomo no tiene «El día»; se prueba con el administrador que sí).
     g["sembrar"](pg); g["entrar"](pg, "", "7391"); pg.wait_for_timeout(400); pg.evaluate("p => window.__agroIr(p)", "eldia"); pg.wait_for_timeout(600); pg.get_by_role("button", name="Jornada").click(); pg.wait_for_timeout(300)
     caso("el administrador también ve y puede cerrar la jornada", pg.get_by_role("button", name="Cerrar la jornada").count() == 1)

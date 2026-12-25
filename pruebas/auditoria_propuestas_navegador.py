@@ -38,7 +38,7 @@ with sync_playwright() as p:
     if A.locator('[aria-label="Propuesto para mañana"] summary').count(): A.locator('[aria-label="Propuesto para mañana"] summary').click(); A.wait_for_timeout(200)
     tx = A.locator('[aria-label="Propuesto para mañana"]').inner_text() if A.locator('[aria-label="Propuesto para mañana"]').count() else ""
     caso("sin el plan de Fito, dice qué falta para proponer (no se inventa la frecuencia de riego)", "cada cuántos días se riega Ajo" in tx and "Riego ·" not in tx, tx)
-    caso("la etapa que viene sale aunque falte lo demás", "Entra a Desarrollo" in tx and "En 2 día(s) cumple 42 días" in tx, tx)
+    caso("la etapa que viene sale aunque falte lo demás", "Entra a Desarrollo" in tx and "En 2 días cumple 42 días" in tx, tx)
 
     ir(A, "variedades"); cierra_tutorial(A); A.locator(".card", has_text="Ajo").first.click(); A.wait_for_timeout(400)
     A.get_by_role("button", name="Cambiar riego y plan").click()

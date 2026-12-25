@@ -93,7 +93,7 @@ with sync_playwright() as p:
     caso("y avisa de la parcela sin hectáreas", "Sin contar PARCELA SIN MEDIR" in tx, tx)
     o.get_by_role("button", name="Copiar el pedido (sin precios)").click(); F.wait_for_timeout(300)
     ped = F.locator('[aria-label="Pedido para mandar"]').inner_text()
-    caso("el pedido para mandar no lleva precios", "Nitrato de calcio: 9 bulto(s) de 25 kg" in ped and "$" not in ped and "18" not in ped.replace("180", ""), ped)
+    caso("el pedido para mandar no lleva precios", "Nitrato de calcio: 9 bultos de 25 kg" in ped and "$" not in ped and "18" not in ped.replace("180", ""), ped)
     caso("la orden guarda sólo parcela, producto y dosis: lo calculado no", ev("nutri_orden") and set(ev("nutri_orden")[0]["renglones"][0]) == {"parcelaId", "insumoId", "nombre", "dosis", "unidad"}, ev("nutri_orden"))
     for _ in range(40):
         F.wait_for_timeout(500)
@@ -118,7 +118,7 @@ with sync_playwright() as p:
     caso("«Mi bitácora» empieza vacía y dice para qué sirve", "Todavía no hay nada de tu bitácora" in F.locator(".section-pad").last.inner_text())
     subir(); hoja = F.locator('[aria-label="Hoja UNO"]'); th = hoja.inner_text() if hoja.count() else ""
     caso("al subir el Excel enseña lo que entendió: 2 fechas, sus productos con lo que traen, y nada guardado todavía", hoja.count() == 1 and "2 fechas con fertilizante, del 18 sep al 7 oct 2024" in th and "Fosfonitrato (N 31% · P₂O₅ 4%)" in th and not ev("nutri_bitacora"), th[:300])
-    caso("dice lo que NO importa: el bloque «Bases», el renglón sin fecha y la hoja que no es bitácora", "No se importa: el bloque «Bases»" in th and "1 renglón(es) sin fecha" in th and "«NOTAS»" in F.locator(".section-pad").last.inner_text(), th[-300:])
+    caso("dice lo que NO importa: el bloque «Bases», el renglón sin fecha y la hoja que no es bitácora", "No se importa: el bloque «Bases»" in th and "1 renglón sin fecha" in th and "«NOTAS»" in F.locator(".section-pad").last.inner_text(), th[-300:])
     caso("propone la parcela por el nombre de la hoja y el ciclo por la fecha, y se pueden cambiar", hoja.get_by_label("Parcela de la hoja UNO").input_value() == "p1" and hoja.get_by_label("Ciclo de la hoja UNO").input_value() == "2024-25")
     hoja.get_by_label("Parcela de la hoja UNO").select_option(""); hoja.get_by_role("button", name="Guardar las 2 fechas").click(); F.wait_for_timeout(400)
     caso("sin decir de qué parcela es, no se guarda", "Falta decir de qué parcela" in F.locator("[role=alert]").first.inner_text() and not ev("nutri_bitacora"))

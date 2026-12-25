@@ -49,7 +49,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(2500); return pg
     C = aparato(ENC); antes = cuenta(C)
     ir(C, "eldia"); C.get_by_role("button", name="Jornada").click(); C.wait_for_timeout(500); tx = plano(C.locator(".jornada").inner_text()); foto(C, "01-jornada")
-    caso("la jornada junta lo planeado (3 tareas; la quitada sale aparte, como cambio del plan) y dice qué se sabe de cada una", "De 3 tarea(s) mandadas: 1 marcadas como hechas" in tx and "El plan tuvo 1 cambio(s) en el día" in tx, tx[:700])
+    caso("la jornada junta lo planeado (3 tareas; la quitada sale aparte, como cambio del plan) y dice qué se sabe de cada una", "De 3 tareas mandadas: 1 marcada como hecha" in tx and "El plan tuvo 1 cambio en el día" in tx, tx[:700])
     caso("la incidencia del día sale en la jornada", "LA BOMBA DEL POZO TIRA ACEITE" in tx, tx[:1500])
     C.get_by_role("button", name="Cerrar la jornada").click(); C.wait_for_timeout(300)
     caso("no se cierra sin decir por qué no se hizo cada cosa", "Falta decir por qué no se hizo" in C.locator(".jornada-dice").inner_text() and "cierre_jornada" not in cuenta(C)["ev"], C.locator(".jornada-dice").inner_text())
@@ -72,7 +72,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Reabrir la jornada").click(); A.get_by_role("button", name="Reabrir", exact=True).click(); A.wait_for_timeout(300)
     caso("reabrir pide motivo", "Di por qué se reabre" in A.locator(".jornada-dice").inner_text())
     A.get_by_label("Motivo para reabrir").fill("FALTÓ ANOTAR UN AVANCE"); A.get_by_role("button", name="Reabrir", exact=True).click(); A.wait_for_timeout(500); tx = plano(A.locator(".jornada").inner_text())
-    caso("reabierta: dice quién y por qué, y la foto anterior se conserva", "Reabierta por ADMIN DE PRUEBA: «FALTÓ ANOTAR UN AVANCE». Ya tuvo 1 cierre(s)" in tx and cuenta(A)["ev"].count("cierre_jornada") == 1, tx[:900])
+    caso("reabierta: dice quién y por qué, y la foto anterior se conserva", "Reabierta por ADMIN DE PRUEBA: «FALTÓ ANOTAR UN AVANCE». Ya tuvo 1 cierre" in tx and cuenta(A)["ev"].count("cierre_jornada") == 1, tx[:900])
     caso("subió", subio(A))
     C.reload(); C.wait_for_selector("#root > *", state="attached"); C.wait_for_timeout(4000); ir(C, "eldia"); C.get_by_role("button", name="Jornada").click(); C.wait_for_timeout(500); tx = plano(C.locator(".jornada").inner_text())
     caso("el encargado, al recargar, ve la jornada reabierta por el administrador", "Reabierta por ADMIN DE PRUEBA" in tx, tx[:700])

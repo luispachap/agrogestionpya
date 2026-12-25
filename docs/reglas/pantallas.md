@@ -18,7 +18,13 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
   (`ultimasActividades`) **y lo que está en la tabla del día y todavía no tiene su entrada y su salida**, que se dice («todavía sin sus
   horas») y no lleva dinero; lo pintado para mañana no se ha hecho, y en el inicio lo de hoy sin horas lo dice «El trabajo de hoy». Antes el inicio acababa el martes con nueve personas puestas el
   miércoles, y Personal decía «sin actividades registradas» con todo el año adentro, porque sólo leía lo tecleado a mano.
-- **Cuántos hay se dice con `cuantos(n, "día", "días")` (`calculos.js`)**: «1 día», «1,514 pagos»; no «1 días» ni «3342 movimiento(s)».
+- **Cuántos hay se dice con `cuantos(n, "día", "días")` (`calculos.js`)**: «1 día», «1,514 pagos»; no «1 días» ni «3342 movimiento(s)». Y una frase entera, con `enPlural` (25 dic; había trescientas
+  escritas con paréntesis): `enPlural(`${n} foto(s) no se [pudo|pudieron] leer`)`. Dice la forma que va con el número que lleva antes
+  —o con el que sigue, si el verbo va por delante, o con el que se le dé—; no cuentan el dinero ni lo que va entre paréntesis o entre
+  comillas («1 bono (Cosecha 2026)» es uno). Lo cuida `src/plurales.test.js`: ninguna frase con sus dos formas fuera de `enPlural`.
+- **Nada se decide por las palabras de un aviso (25 dic).** Si un documento «ya estaba» se decidía buscando «no se pudo» en sus avisos, y
+  dependía de cómo estuviera redactado. Lo que una persona tiene que decir se apunta aparte (`porDecir`, `importacion.js`): el aviso es
+  para leerse y su redacción puede cambiar sin cambiar la cuenta.
 - **`src/porExplicar.js`** (`<LoQueFaltaExplicar>`, tarjeta `explicar` del inicio del administrador): lo pendiente de
   varias pantallas junto, con dónde se resuelve. No cambia números. `auditoria_explicar` (8).
 - **`src/tutoriales.js` + `<TutorialDePantalla>`: TUTORIALES (Luis, 8 dic).** `TUTORIALES[pantalla]` con versión,

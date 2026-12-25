@@ -7,7 +7,7 @@ import { estadoDelAlmacen, costoDeConsumos } from "../movimientos.js";
 import { costoDeVehiculos, indirectoPorParcela } from "../vehiculos.js";
 import { cortesVigentes, instanteDeCorte as instanteDeCortePara } from "../cortes.js";
 import { tiempoEsperando } from "../espera.js";
-import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta, fechaDicha, mesEnPalabras } from "../calculos";
+import { fmt, fmtN, sumarDinero, fechaLocal, diaConNombre, fechaCorta, fechaDicha, mesEnPalabras, enPlural } from "../calculos";
 import { personasDeRayaLigadas, llaveDeNombre } from "../costoRaya.js";
 import { today, nombreEjecutorAct, quienesChecan, horaCorta, quienDe, ReglasDelRancho, YMas } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
@@ -75,7 +75,7 @@ function ManoDeObra({ data, add, session, onClose }) {
     if (e.tipo === "marca") return { titulo: `${base} · ${e.datos.sentido}`, linea: `${e.datos.via === "qr" ? "Con credencial" : e.datos.via === "pin" ? "Con PIN" : e.datos.via === "remoto" ? `Directo a ${e.datos.lugar?.nombre || "campo"}` : `A mano: "${e.datos.motivo || ""}"`} · ${quienFue}` };
     if (e.tipo === "asignacion") return { titulo: `${base} · asignado a ${e.datos.bodega ? parcela(`b:${e.datos.bodega}`) : e.datos.vehiculoId ? (e.datos.vehiculo || "un vehículo") : parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad}${e.datos.cuadrilla ? ` · ${e.datos.cuadrilla}` : ""} · junto con ${e.datos.trabajadorIds.length - 1} más · ${quienFue}` };
     if (e.tipo === "destajo") return { titulo: `${base} · destajo`, linea: `${e.datos.produccion ? "Con lo que hizo cada quien" : `${fmtN(e.datos.cantidad)} ${e.datos.unidad} entre ${e.datos.trabajadorIds.length}${e.datos.parejo ? ", repartido parejo" : ""}`} · a ${fmt(e.datos.tarifa)} por ${e.datos.unidad} · ${quienFue}` };
-    if (e.tipo === "cuadrilla_dia") return { titulo: `${fechaDicha(e.fecha)} · ${e.datos.cuadrilla} en ${parcela(e.datos.parcelaId)}`, linea: `${e.datos.actividad} · ${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagosDe(e).length} persona(s) · ${e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? `precio por el trabajo: ${fmt(e.datos.precio.monto)}` : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}${e.datos.destajo.parejo ? `, repartido parejo (lo autorizó ${e.datos.destajo.autorizoParejo})` : ""}`}${e.datos.responsable ? ` · responsable: ${e.datos.responsable}` : ""} · ${quienFue}` };
+    if (e.tipo === "cuadrilla_dia") return { titulo: `${fechaDicha(e.fecha)} · ${e.datos.cuadrilla} en ${parcela(e.datos.parcelaId)}`, linea: enPlural(`${e.datos.actividad} · ${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagosDe(e).length} persona(s) · ${e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? `precio por el trabajo: ${fmt(e.datos.precio.monto)}` : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}${e.datos.destajo.parejo ? `, repartido parejo (lo autorizó ${e.datos.destajo.autorizoParejo})` : ""}`}${e.datos.responsable ? ` · responsable: ${e.datos.responsable}` : ""} · ${quienFue}`) };
     if (e.tipo === "traslado_cuadrilla") return { titulo: `${fechaDicha(e.fecha)} · transporte de ${e.datos.cuadrilla}`, linea: `${e.datos.tipo === "flete" ? `Flete externo de ${fmt(e.datos.monto)}` : e.datos.tipo === "propio" ? `Vehículo propio: ${e.datos.vehiculo}` : "Sin transporte"} · ${quienFue}` };
     if (e.tipo === "aclaracion") return { titulo: `Aclarado: ${CAUSAS_SIN_ASIGNAR[e.datos.causa] || e.datos.causa}`, linea: `${e.datos.nota ? `"${e.datos.nota}" · ` : ""}${quienFue}` };
     return { titulo: `${base} · ${e.tipo}`, linea: quienFue };
@@ -182,8 +182,8 @@ function ManoDeObra({ data, add, session, onClose }) {
                 <div className="mo-act"><span>Operador</span><span className="text-muted">{v.minutos ? horasDe(v.minutos) : ""}</span><b>{fmt(v.operador)}</b></div>
                 <div className="mo-act"><span>Combustible y materiales del almacén</span><span /><b>{fmt(v.almacen)}</b></div>
                 <div className="mo-act"><span>Taller y otros gastos pagados</span><span /><b>{fmt(v.gastos)}</b></div>
-                {v.viajes.length > 0 && <div className="text-xs text-muted">{v.viajes.length} viaje(s) con cuadrilla{v.viajesSinOperador > 0 ? ` · en ${v.viajesSinOperador} no hay operador asignado ese día: el tiempo de quien manejó no está en esta cuenta` : ""}</div>}
-                {v.sinCosto > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{v.sinCosto} consumo(s) de un artículo sin costo capturado: no suman aquí.</div>}
+                {v.viajes.length > 0 && <div className="text-xs text-muted">{v.viajes.length}{enPlural(" viaje(s) con cuadrilla", v.viajes.length)}{v.viajesSinOperador > 0 ? ` · en ${v.viajesSinOperador} no hay operador asignado ese día: el tiempo de quien manejó no está en esta cuenta` : ""}</div>}
+                {v.sinCosto > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{v.sinCosto}{enPlural(" consumo(s) de un artículo sin costo capturado: no suma(n) aquí.", v.sinCosto)}</div>}
               </div>
             ))}
             <div className="text-xs text-muted">El operador sale de lo que ya gana (no es otro pago).</div>
@@ -246,7 +246,7 @@ function ManoDeObra({ data, add, session, onClose }) {
               <button className="mo-cab" onClick={() => setAbierto(abierto === k ? null : k)}>
                 <span className="mn-tx" style={{ flex: 1 }}>
                   <span className="mn-n" style={{ fontSize: 16, color: esSuelto ? "var(--gold)" : undefined }}>{vista === "parcela" ? (g.parcelaId ? parcela(g.parcelaId) : "Fuera de parcelas") : nombre(g.trabajadorId)}</span>
-                  <span className="mn-s">{g.minutos > 0 ? `${horasDe(g.minutos)} · ` : ""}{new Set(g.partes.filter(p => vista !== "parcela" || p.modalidad !== "flete").map(p => vista === "parcela" ? p.trabajadorId : p.parcelaId)).size} {vista === "parcela" ? "persona(s)" : "lugar(es)"}{vista === "parcela" && g.partes.some(p => p.modalidad === "flete") ? " · con flete externo" : ""}</span>
+                  <span className="mn-s">{g.minutos > 0 ? `${horasDe(g.minutos)} · ` : ""}{enPlural(`${new Set(g.partes.filter(p => vista !== "parcela" || p.modalidad !== "flete").map(p => vista === "parcela" ? p.trabajadorId : p.parcelaId)).size} ${vista === "parcela" ? "persona(s)" : "lugar(es)"}`)}{vista === "parcela" && g.partes.some(p => p.modalidad === "flete") ? " · con flete externo" : ""}</span>
                 </span>
                 {etiquetas(g)}<b style={{ fontSize: 17 }}>{fmt(g.monto)}</b><span className="mn-fl">{abierto === k ? "−" : "+"}</span>
               </button>

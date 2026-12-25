@@ -62,7 +62,7 @@
 // ============================================================
 
 import { normalizar } from "./lectura.js";
-import { fechaLocal, sumarDias, fechaDicha } from "./calculos.js";
+import { fechaLocal, sumarDias, fechaDicha, enPlural } from "./calculos.js";
 import { numeroDicho, aQuienesSeRefiere, deQueParcela, partirEnDichos } from "./voz.js";
 
 // Un dato que falta NO es un cero. Number(null) da 0, y un cero se suma y
@@ -515,7 +515,7 @@ export function repartirElDia({ texto, personas, parcelas, maquinaria, hoy, deQu
     dice: todas.length === 0
       ? "No se entendió ninguna tarea de lo que se dijo. Se guarda el audio para que no se pierda."
       : [
-          `Se entendieron ${todas.length} tarea(s): ${tareas.length} con a quién le toca` +
+          enPlural(`Se [entendió|entendieron] ${todas.length} tarea(s): ${tareas.length} con a quién le toca`) +
             (sinAsignar.length > 0 ? ` y ${sinAsignar.length} sin a quién.` : "."),
           sinAsignar.length > 0
             ? "Las que no tienen a quién NO se mandan a nadie: repartir mal el día es peor que no repartirlo. Dinos de quién son."
@@ -765,7 +765,7 @@ export function chocanLasTareas(tareas) {
       : choques.length === 0 && porRevisar.length === 0
         ? "Nadie quedó en dos lados a la misma hora y ninguna máquina quedó con dos personas."
         : [
-            choques.length > 0 ? `${choques.length} choque(s). ${choques.map(c => c.dice).join(" ")}` : null,
+            choques.length > 0 ? enPlural(`${choques.length} choque(s). ${choques.map(c => c.dice).join(" ")}`) : null,
             porRevisar.length > 0 ? `${porRevisar.length} por revisar: falta la hora para saber si de verdad chocan.` : null,
           ].filter(Boolean).join(" "),
   };
@@ -895,11 +895,11 @@ export function comoVaElDia({ tareas, confirmaciones, hoy } = {}) {
     porLeer,
     sueltas,
     avance: hechas.length / filas.length,
-    dice: `De ${filas.length} tarea(s): ${hechas.length} hecha(s), ${de("confirmada").length} confirmada(s), ` +
+    dice: enPlural(`De ${filas.length} tarea(s): ${hechas.length} hecha(s), ${de("confirmada").length} confirmada(s), `) +
       `${de("a medias").length} a medias, ${de("sin contestar").length} sin contestar y ${de("no puede").length} con problema. ` +
       "Sin contestar NO quiere decir que no se hizo: quiere decir que no se sabe." +
       (porLeer.length > 0 ? ` ${porLeer.length} contestó algo que no se entendió: hay que leerlo, no se da por hecho.` : "") +
-      (sueltas.length > 0 ? ` Llegaron ${sueltas.length} respuesta(s) de tareas que no son de hoy.` : ""),
+      (sueltas.length > 0 ? enPlural(` [Llegó|Llegaron] ${sueltas.length} respuesta(s) de tareas que no son de hoy.`) : ""),
   };
 }
 

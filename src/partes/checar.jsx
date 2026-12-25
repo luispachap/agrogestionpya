@@ -2,7 +2,7 @@
 import { pedirTexto, preguntar } from "../avisar.js";
 import { useState, useEffect, useRef } from "react";
 import { ajusteVigente } from "../cuadrillas.js";
-import { fmt, fechaLocal, fechaDicha } from "../calculos";
+import { fmt, fechaLocal, fechaDicha, enPlural } from "../calculos";
 import { ranchosEnUso, esLaNave } from "../facilidad.js";
 import { nombreDeModalidad, today, quienesChecan, horaCorta, quienDe, tocaAlChecar, LectorQR, TocaHoy, LOGO_AGRO, nombreDeCategoria, DibujoQR } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
@@ -187,7 +187,7 @@ export function Checador({ data, add, session, onNav, onIr, onClose, listo = tru
         </div>
         {sinNada > 0 && <div className="text-xs" role="note" aria-label="Quiénes no pueden checar todavía" style={{ marginTop: 8, color: "var(--gold)" }}>{sinNada === 1 ? "1 persona no tiene" : `${sinNada} personas no tienen`} PIN ni credencial: todavía no {sinNada === 1 ? "puede" : "pueden"} checar. Mientras, su día se registra en El día → «Por cortes».
           {!cerrado && session.role === "admin" && onIr ? <button className="acc-link" style={{ marginLeft: 4 }} onClick={() => onIr("arranque", { tab: "falta" })}>Ponerles PIN</button> : " El PIN se los pone un administrador (Arranque → «Qué falta»)."}</div>}
-        {sinCredencial > 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{sinCredencial} trabajador(es) todavía no tienen credencial: checan con PIN.</div>}
+        {sinCredencial > 0 && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{sinCredencial}{enPlural(" trabajador(es) todavía no tiene(n) credencial: checa(n) con PIN.", sinCredencial)}</div>}
       </div>
     </div>
   );

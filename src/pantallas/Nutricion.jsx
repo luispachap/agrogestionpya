@@ -2,7 +2,7 @@
 // lo aplicado y lo que falta, por nutriente; la orden de la semana con su lista de compra en bultos; lo que trae cada
 // producto, y los análisis. Lo aplicado sale de las aplicaciones de siempre: aquí no se vuelve a capturar.
 import { useMemo, useState } from "react";
-import { fmtN, unico, sumarDias, fechaDicha, periodoCorto } from "../calculos.js";
+import { fmtN, unico, sumarDias, fechaDicha, periodoCorto, enPlural } from "../calculos.js";
 import { today, quienDe, siembraEnFecha, Foto, YMas } from "../piezas.jsx";
 import { cargarXlsx } from "../excelLoader.js";
 import { pedirTexto } from "../avisar.js";
@@ -324,7 +324,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
             <div className="text-sm">{b.renglones.length} fecha{b.renglones.length === 1 ? "" : "s"} con fertilizante, {periodoCorto(b.desde, b.hasta)}.</div>
             <div className="text-xs text-muted" style={{ margin: "4px 0" }}>{b.productos.map(x => `${x.nombre}${Object.keys(x.composicion).length ? ` (${traeTexto(x.composicion)})` : ""}`).join(" · ")}</div>
             {b.noEntendido.map(x => <div key={x.columna} className="text-xs" style={{ color: "var(--gold)" }}>No se importa: {x.dice}</div>)}
-            {b.sinFecha.length > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{b.sinFecha.length} renglón(es) sin fecha legible no se importan (renglón {b.sinFecha.map(x => x.renglon).join(", ")} del Excel).</div>}
+            {b.sinFecha.length > 0 && <div className="text-xs" style={{ color: "var(--gold)" }}>{b.sinFecha.length}{enPlural(" renglón(es) sin fecha legible no se importa(n) (renglón ", b.sinFecha.length)}{b.sinFecha.map(x => x.renglon).join(", ")} del Excel).</div>}
             <div className="inp-row" style={{ marginTop: 8 }}>
               <div className="form-group" style={{ flex: 2 }}><label className="form-label">¿De qué parcela es?</label><select className="inp" aria-label={`Parcela de la hoja ${b.hoja}`} value={b.parcelaId} onChange={e => cambiaHoja(i, { parcelaId: e.target.value })}><option value="">Escoger…</option>{parcelas.map(p => <option key={p.id} value={p.id}>{rotuloDeParcela(p, data.ranchos)}</option>)}</select></div>
               <div className="form-group" style={{ flex: 1 }}><label className="form-label">Ciclo</label><input className="inp" aria-label={`Ciclo de la hoja ${b.hoja}`} value={b.ciclo} onChange={e => cambiaHoja(i, { ciclo: e.target.value })} /></div>
@@ -349,7 +349,7 @@ function Nutricion({ data, add, upd, session, onClose }) {
               <thead><tr className="text-xs text-muted">{nutrientesConAlgo(g.porHa).map(n => <th key={n.id} style={{ fontWeight: 500, textAlign: "right" }}>{n.corto}</th>)}</tr></thead>
               <tbody><tr>{nutrientesConAlgo(g.porHa).map(n => <td key={n.id} style={{ textAlign: "right", padding: "4px 0" }}><b>{fmtN(g.porHa[n.id])}</b></td>)}</tr></tbody>
             </table>
-            <div className="text-xs text-muted">Unidades por hectárea en fertirriego, de lo que ya se sabe qué trae.{g.empalmes ? ` ${g.empalmes} producto(s) ya estaban como aplicación ese día y no se contaron dos veces.` : ""}</div>
+            <div className="text-xs text-muted">Unidades por hectárea en fertirriego, de lo que ya se sabe qué trae.{g.empalmes ? enPlural(` ${g.empalmes} producto(s) ya estaba(n) como aplicación ese día y no se [contó|contaron] dos veces.`) : ""}</div>
             {g.sinComposicion.map(x => { const c = delArchivo[normal(x.nombre)] || x.sugerida?.composicion; return <div key={x.clave} className="flex-b text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)", gap: 8 }}>
               <span><b>{x.nombre}</b> todavía no cuenta: no se ha dicho qué trae.{c ? <div className="text-xs text-muted">{delArchivo[normal(x.nombre)] ? "Tu archivo dice" : "En la bitácora de 2024 se contaba como"}: {traeTexto(c)}</div> : null}</span>
               {puede && (c ? <button className="btn btn-accent btn-sm" aria-label={`Confirmar lo que trae ${x.nombre}`} onClick={() => confirmarDelArchivo(x)}>Sí, trae eso</button> : <button className="btn btn-outline btn-sm" onClick={() => { setTab("productos"); setFc({ ...C0, nombre: x.nombre }); }}>Decirlo</button>)}

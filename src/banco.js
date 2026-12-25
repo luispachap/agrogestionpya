@@ -41,7 +41,7 @@
 //  Sus pruebas están en src/banco.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, sumarDinero, fechaDicha, fmt } from "./calculos.js";
+import { aCentavos, aPesos, sumarDinero, fechaDicha, fmt, enPlural } from "./calculos.js";
 import { normalizar, aNumero, aFecha } from "./lectura.js";
 
 /* ════════════ LA CUENTA, ENMASCARADA ════════════ */
@@ -151,7 +151,7 @@ export function validarEstado({ saldoInicial, saldoFinal, movimientos, descartad
   if (perdidas.length > 0) {
     return {
       confiable: false, renglonMalo: null, descartadas: perdidas,
-      porque: `Hay ${perdidas.length} renglón(es) del archivo que no se pudieron leer (el ${perdidas.map(d => d.renglon).join(", ")}: ${perdidas[0].porque}). Este archivo NO entra: lo que quedó puede cuadrar solo y aun así faltar dinero. Pide otro archivo al banco.`,
+      porque: enPlural(`Hay ${perdidas.length} renglón(es) del archivo que no se [pudo|pudieron] leer (el ${perdidas.map(d => d.renglon).join(", ")}: ${perdidas[0].porque}). Este archivo NO entra: lo que quedó puede cuadrar solo y aun así faltar dinero. Pide otro archivo al banco.`),
     };
   }
   const si = aNumero(saldoInicial);
@@ -255,7 +255,7 @@ export function proponerConciliacion({ movimiento, candidatos, yaConciliados = [
     if (c.fecha && movimiento.fecha) {
       const d = Math.abs(Math.round((new Date(movimiento.fecha + "T00:00:00") - new Date(c.fecha + "T00:00:00")) / 86400000));
       if (d > toleranciaDias) continue;
-      criterios.push({ ok: true, dice: d === 0 ? "el mismo día" : `${d} día(s) de diferencia` });
+      criterios.push({ ok: true, dice: d === 0 ? "el mismo día" : enPlural(`${d} día(s) de diferencia`) });
     }
     propuestas.push({ candidato: c, criterios, dice: criterios.map(x => x.dice).join(" + ") });
   }
@@ -307,6 +307,6 @@ export function aDondeSeFue(movimientos) {
     // $230,000" se entiende; "94 % explicado" no dice qué falta.
     dice: sinExplicar.length === 0
       ? `Todos los movimientos están explicados.`
-      : `Quedan ${sinExplicar.length} movimiento(s) sin explicación, por ${suma("SIN EXPLICACIÓN")}. Que falte la explicación NO quiere decir que falte el dinero: quiere decir que nadie le ha puesto nombre todavía.`,
+      : enPlural(`Queda(n) ${sinExplicar.length} movimiento(s) sin explicación, por ${suma("SIN EXPLICACIÓN")}. Que falte la explicación NO quiere decir que falte el dinero: quiere decir que nadie le ha puesto nombre todavía.`),
   };
 }

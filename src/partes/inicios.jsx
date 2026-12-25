@@ -1,7 +1,7 @@
 // EL INICIO DE CADA PERFIL, con sus tarjetas (docs/reglas/pantallas.md).
 import { ajusteVigente } from "../cuadrillas.js";
 import { porCerrar, avisosPara } from "../movimientos.js";
-import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha, estaCancelado } from "../calculos";
+import { fmtN, fmt, sumarDinero, fechaLocal, periodoCorto, vivos, fechaDicha, estaCancelado, enPlural } from "../calculos";
 import { loQueSeDebe } from "../deudas.js";
 import { cifrasDelInicio, gastosComoSePagaron } from "../cuentas.js";
 import { loQueFaltaCobrar } from "../dineroMovido.js";
@@ -48,12 +48,12 @@ export function AvisoEntregas({ data, session, onNav }) {
       {a.mios.length > 0 && (
         <div className="card" style={{ borderColor: a.mios.some(l => l.nivel === "aviso" || l.nivel === "escalado") ? "var(--gold)" : undefined }}>
           <div className="card-title" style={{ marginBottom: 4 }}>Traes del almacén</div>
-          {a.mios.map(l => <div key={l.id} className="text-sm">{fmtN(l.saldo)} {l.unidad} de {l.articulo} <span className="text-muted">· {l.dias === 0 ? "desde hoy" : `desde hace ${l.dias} día(s)`}{l.nivel === "aviso" || l.nivel === "escalado" ? " · hay que decirle al encargado qué pasó con esto" : ""}</span></div>)}
+          {a.mios.map(l => <div key={l.id} className="text-sm">{fmtN(l.saldo)} {l.unidad} de {l.articulo} <span className="text-muted">· {l.dias === 0 ? "desde hoy" : enPlural(`desde hace ${l.dias} día(s)`)}{l.nivel === "aviso" || l.nivel === "escalado" ? " · hay que decirle al encargado qué pasó con esto" : ""}</span></div>)}
         </div>
       )}
       {deOtros.length > 0 && (
         <div className="card" style={{ borderColor: a.nivel === "escalado" ? "var(--red)" : "var(--gold)" }} onClick={() => puedeAbrir && onNav("entregas")}>
-          <div className="text-sm"><b>{deOtros.length} entrega(s) del almacén {a.nivel === "escalado" ? "llevan demasiado sin cerrarse" : "pasaron su plazo sin cerrarse"}.</b> {deOtros.slice(0, 3).map(l => `${l.recibe.nombre}: ${fmtN(l.saldo)} ${l.unidad} de ${l.articulo}`).join(" · ")}{deOtros.length > 3 ? "…" : ""}</div>
+          <div className="text-sm"><b>{deOtros.length}{enPlural(" entrega(s) del almacén ", deOtros.length)}{a.nivel === "escalado" ? "llevan demasiado sin cerrarse" : "pasaron su plazo sin cerrarse"}.</b> {deOtros.slice(0, 3).map(l => `${l.recibe.nombre}: ${fmtN(l.saldo)} ${l.unidad} de ${l.articulo}`).join(" · ")}{deOtros.length > 3 ? "…" : ""}</div>
         </div>
       )}
     </div>
@@ -67,7 +67,7 @@ export function AvisoCompras({ data, session, onNav }) {
   const cuantas = (k) => mias.filter(x => x.clase === k).length;
   const partes = [cuantas("no_recibida") && `${cuantas("no_recibida")} sin recibir`, cuantas("sin_precio") && `${cuantas("sin_precio")} sin precio`, cuantas("diferencia") && `${cuantas("diferencia")} con diferencias`].filter(Boolean);
   return (<div className="section-pad" style={{ paddingBottom: 0 }}><div className="card" style={{ borderColor: sg.escaladas.length ? "var(--red)" : "var(--gold)" }} onClick={() => onNav("entregas")}>
-    <div className="text-sm"><b>Compras para el almacén a medias: {partes.join(" · ")}.</b> La más vieja lleva {Math.max(...mias.map(x => x.dias))} día(s). {mias.slice(0, 2).map(x => `${x.articulo || x.descripcion}${x.responsable ? ` (${x.responsable})` : ""}`).join(" · ")}{mias.length > 2 ? "…" : ""}</div>
+    <div className="text-sm"><b>Compras para el almacén a medias: {partes.join(" · ")}.</b> La más vieja lleva {Math.max(...mias.map(x => x.dias))}{enPlural(" día(s). ", Math.max(...mias.map(x => x.dias)))}{mias.slice(0, 2).map(x => `${x.articulo || x.descripcion}${x.responsable ? ` (${x.responsable})` : ""}`).join(" · ")}{mias.length > 2 ? "…" : ""}</div>
   </div></div>);
 }
 
@@ -526,7 +526,7 @@ export function AvisoGastoIA({ session }) {
     <div className="section-pad" style={{ paddingBottom: 0 }}>
       <div className="card aviso-ia" style={{ borderColor: e.estado === "bloqueado" ? "var(--red)" : "var(--gold)" }}>
         <div className="text-sm"><b>{e.estado === "bloqueado" ? "Se llegó al límite de gasto en IA de este mes" : `El gasto en IA de este mes va en ${e.pct} % de su límite`}</b></div>
-        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Van {usd(e.gastado_microusd)} de {usd(e.tope_microusd)} en {e.llamadas} lectura(s). {e.estado === "bloqueado" ? "Ya no se hacen lecturas pagadas hasta el mes que entra, o hasta que un superadministrador suba el límite." : "Al llegar al límite las lecturas pagadas se detienen solas."} Los mensajes normales y el asistente no gastan.</div>
+        <div className="text-xs text-muted" style={{ marginTop: 4 }}>Van {usd(e.gastado_microusd)} de {usd(e.tope_microusd)} en {e.llamadas}{enPlural(" lectura(s). ", e.llamadas)}{e.estado === "bloqueado" ? "Ya no se hacen lecturas pagadas hasta el mes que entra, o hasta que un superadministrador suba el límite." : "Al llegar al límite las lecturas pagadas se detienen solas."} Los mensajes normales y el asistente no gastan.</div>
       </div>
     </div>);
 }

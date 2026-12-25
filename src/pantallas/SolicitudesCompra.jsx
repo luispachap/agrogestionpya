@@ -1,7 +1,7 @@
 // La pantalla «SolicitudesCompra» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico, fechaDicha } from "../calculos.js";
+import { unico, fechaDicha, enPlural } from "../calculos.js";
 import { useState } from "react";
 import { movimientoDeSiempre, instanteDe } from "../movimientos.js";
 import { revisarArticulo } from "../almacen.js";
@@ -301,7 +301,7 @@ function SolicitudesCompra({ data, add, upd, del, setInv, aplicarLote, session, 
                   <span className={`badge badge-${badgeColor(s.estado)}`}>{estadoLabel(s.estado)}</span>
                   <span className="text-xs text-muted">{fechaDicha(s.fecha)}</span>
                 </div>
-                <div className="font-bold">{s.items?.length || 0} producto(s)</div>
+                <div className="font-bold">{enPlural(`${s.items?.length || 0} producto(s)`)}</div>
                 <div className="text-sm text-muted" style={{ marginTop: 2 }}>
                   {(s.items || []).slice(0, 3).map(it => it.nombre).join(", ")}{(s.items?.length || 0) > 3 ? "..." : ""}
                 </div>

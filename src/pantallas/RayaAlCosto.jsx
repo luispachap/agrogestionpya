@@ -3,7 +3,7 @@
 // La cuenta la hace src/costoRaya.js (en normalizeData); aquí sólo se enseña y se contesta.
 import { YMas } from "../piezas.jsx";
 import { useMemo, useState } from "react";
-import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha, cuantos } from "../calculos.js";
+import { fmt, unico, sumarDinero, revisarParcela, periodoCorto, fechaDicha, cuantos, enPlural } from "../calculos.js";
 import { today } from "../inicial.js";
 import { catalogoDeClaves, aprenderClave, ligarParcela, canonica, ligasDeParcelas } from "../claves.js";
 import { ciclosDeLaRaya, llaveDeNombre, personasDeRayaLigadas, ligarPersonaDeRaya, altaDeQuienYaNoTrabaja, quienPodriaSer, dispersionesDeRaya, decirDispersionDeRaya, leerDispersionesPegadas } from "../costoRaya.js";
@@ -172,7 +172,7 @@ export default function RayaAlCosto({ data, add, upd, sello, historico, datosRef
     const { ok, mal } = leerDispersionesPegadas(pegado), nombres = new Set(personas.map(p => p.nombre)), s = sello();
     const noEstan = ok.filter(x => !nombres.has(llaveDeNombre(x.nombre))), si = ok.filter(x => nombres.has(llaveDeNombre(x.nombre)));
     si.forEach((x, i) => { const r = decirDispersionDeRaya({ ...x, fuente: "Lista de nómina", ...s, cuando: new Date(Date.now() + i).toISOString() }); if (r.ok) add("eventos", r.evento); });
-    setDiceDisp([si.length ? `Guardadas ${si.length}.` : "", noEstan.length ? `No salen en la raya con ese nombre: ${noEstan.map(x => x.nombre).join(", ")}.` : "", mal.length ? `No entendí ${mal.length} renglón(es): ${mal.join(" · ")}` : ""].filter(Boolean).join(" "));
+    setDiceDisp([si.length ? `Guardadas ${si.length}.` : "", noEstan.length ? `No salen en la raya con ese nombre: ${noEstan.map(x => x.nombre).join(", ")}.` : "", mal.length ? enPlural(`No entendí ${mal.length} renglón(es): ${mal.join(" · ")}`) : ""].filter(Boolean).join(" "));
     if (si.length && !noEstan.length && !mal.length) setPegado("");
   };
   const quitarDispersion = (x) => { const r = decirDispersionDeRaya({ nombre: x.escrito, monto: 0, desde: x.desde, ...sello() }); if (r.ok) add("eventos", r.evento); };

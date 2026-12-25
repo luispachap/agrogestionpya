@@ -32,7 +32,7 @@
 //  Una percepción que se deja de dar NO se borra: se le pone `hasta`, para
 //  que un cálculo con fecha anterior siga saliendo igual.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, sueldoVigente, fechaDicha, periodoCorto, fmt } from "./calculos.js";
+import { sumarDinero, sueldoVigente, fechaDicha, periodoCorto, fmt, enPlural } from "./calculos.js";
 
 export const PERIODOS = { dia: { nombre: "por día", dias: 1 }, semana: { nombre: "por semana", dias: 7 }, mes: { nombre: "por mes", dias: 30 }, anio: { nombre: "por año", dias: 365 } };
 export const CLASES_PERCEPCION = { bono: "Bono o gratificación", despensa: "Despensa o ayuda para alimentos", habitacion: "Habitación o ayuda de renta", transporte: "Ayuda de transporte", comision: "Comisión", premio: "Premio de asistencia o puntualidad", especie: "Prestación en especie", otra: "Otra percepción" };
@@ -117,17 +117,17 @@ export function integrar({ cond, diario, n, fecha, persona = null, remuneracione
     const enVentana = (bonos || []).filter(b => b.hasta >= desde && b.hasta <= fecha && Number(b.monto) > 0);
     const mios = enVentana.filter(b => b.integra === undefined || b.integra === true || b.integra === "si");
     const dudosos = enVentana.filter(b => b.integra === "revisar");
-    if (dudosos.length) falta.push(`tiene ${dudosos.length} bono(s) por ${fmt(sumarDinero(dudosos.map(b => b.monto)))} que nadie ha dicho si cuentan para el salario integrado (${dudosos.map(b => limpio(b.motivo) || "sin motivo").join("; ")}): no se integraron; decídelo en Pagos al personal → Bonos`);
+    if (dudosos.length) falta.push(enPlural(`tiene ${dudosos.length} bono(s) por ${fmt(sumarDinero(dudosos.map(b => b.monto)))} que nadie ha dicho si cuenta(n) para el salario integrado (${dudosos.map(b => limpio(b.motivo) || "sin motivo").join("; ")}): no se [integró|integraron]; decídelo en Pagos al personal → Bonos`));
     if (mios.length) {
       const total = sumarDinero(mios.map(b => b.monto)), entre = dias.length || DIAS_VARIABLE;
-      pon("variable:bonos", "Incentivos y bonos que integran", total / entre, `${fmt(total)} en ${mios.length} bono(s) ${periodoCorto(desde, fecha)}, entre ${entre} días ${dias.length ? "trabajados" : "(no hay días trabajados registrados: se usó 30)"}`);
+      pon("variable:bonos", "Incentivos y bonos que integran", total / entre, enPlural(`${fmt(total)} en ${mios.length} bono(s) ${periodoCorto(desde, fecha)}, entre ${entre} días ${dias.length ? "trabajados" : "(no hay días trabajados registrados: se usó 30)"}`));
       if (!dias.length) falta.push("sus bonos se repartieron entre 30 días porque no hay días trabajados registrados");
       else if (dias.length < DIAS_VARIABLE && !falta.some(f => /la ley pide/.test(f))) falta.push(`sus bonos se promediaron con sólo ${dias.length} días trabajados; la ley pide ${DIAS_VARIABLE}`);
     }
   }
   if (!per.revisado) falta.push("nadie ha revisado en su ficha si recibe otras percepciones fijas o variables (bonos, despensa, habitación, comisiones, premios)");
   const anio = Number(fecha.slice(0, 4)), viejas = (bonificaciones || []).filter(b => Number(b.anio) >= anio - 1 && Number(b.monto) > 0);
-  if (viejas.length) falta.push(`tiene ${viejas.length} bonificación(es) anotada(s) en la pantalla de bonificaciones (${viejas.map(b => `${limpio(b.concepto) || "sin concepto"} ${b.anio}`).join("; ")}): no dicen de qué fecha son, así que no se integraron; revisa si alguna debe contarse`);
+  if (viejas.length) falta.push(enPlural(`tiene ${viejas.length} bonificación(es) anotada(s) en la pantalla de bonificaciones (${viejas.map(b => `${limpio(b.concepto) || "sin concepto"} ${b.anio}`).join("; ")}): no [dice de qué fecha es, así que no se integró|dicen de qué fecha son, así que no se integraron]; revisa si alguna debe contarse`));
   const monto = sumarDinero(partes.map(p => p.porDia));
   const otras = partes.filter(p => !["cuota", "aguinaldo", "prima"].includes(p.clave));
   return { monto, factor: Math.round((monto / diario) * 10000) / 10000, cuota: diario, partes, completo: falta.length === 0, falta,

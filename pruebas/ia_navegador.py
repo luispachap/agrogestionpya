@@ -66,7 +66,7 @@ with sync_playwright() as p:
     pg.wait_for_function("() => !document.body.innerText.includes('Leyendo ')", timeout=60000); pg.wait_for_timeout(800)
     ped = lambda: pg.evaluate("() => window.__ia.pedidos")
     t = pg.locator("body").inner_text()
-    caso("subir documentos NO manda nada a la IA: sólo avisa cuántos no se pudieron leer gratis", len(ped()) == 0 and "3 documento(s) no se pudieron leer gratis" in t, plano(t)[:200])
+    caso("subir documentos NO manda nada a la IA: sólo avisa cuántos no se pudieron leer gratis", len(ped()) == 0 and "3 documentos no se pudieron leer gratis" in t, plano(t)[:200])
     tab(pg, "Lectura con IA"); t = pg.locator("body").inner_text()
     caso("la pestaña dice el presupuesto, que es un tope total, y cuánto costaría leer lo pendiente", "Autorizado $4.00 · gastado $0" in t and "Es un tope total, no mensual" in t and "Documentos que podrían leerse con IA (3)" in t and "a lo más" in t, plano(t)[:400])
     # ── Un ticket, uno por uno ──
@@ -85,7 +85,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Leer con IA (hasta").click(); pg.wait_for_timeout(1500)
     m = pg.locator(".modal-sheet").inner_text(); q = ped()[-1]
     caso("de la hoja sólo viajan sus primeros 30 renglones, sin la CURP, y la IA sólo dice qué columna es cada cosa", q["modo"] == "hoja" and q["imagenes"] == 0 and len(q["texto"].split("\n")) == 30 and "LORA900101" not in q["texto"] and "▮▮▮" in q["texto"], q["texto"][:120])
-    caso("con eso la app lee TODA la hoja ella sola (60 renglones) y dice qué columnas reconoció la IA", "60 marcado(s) de 60" in m and "las reconoció la IA" in m and "PROVEEDOR 0 DE PRUEBA" in m, plano(m)[:400])
+    caso("con eso la app lee TODA la hoja ella sola (60 renglones) y dice qué columnas reconoció la IA", "60 marcados de 60" in m and "las reconoció la IA" in m and "PROVEEDOR 0 DE PRUEBA" in m, plano(m)[:400])
     pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(900)
     caso("sólo al confirmarla queda aprendida para las siguientes hojas iguales", len(de(pg, "hoja_aprendida")) == 1 and len(egresos(pg)) == 61)
     # ── El borroso: dudoso con el económico, y el superior a petición ──
@@ -99,7 +99,7 @@ with sync_playwright() as p:
     pg.get_by_label("Motivo para descartar el documento").fill("LA IA LO LEYO MAL"); pg.get_by_role("button", name="Descartar este documento").click(); pg.wait_for_timeout(500)
     # ── Las medidas ──
     tab(pg, "Lectura con IA"); t = pg.locator("body").inner_text()
-    caso("se ve cuánto costó cada documento y cuántos se aceptaron tal cual, con cambios o se descartaron", "Costo por documento" in t and "borroso.jpg" in t and "$0.0095" in t and "De 3 documento(s) ya decididos por una persona, 67 % se aceptaron tal cual" in t and "1 necesitaron el nivel superior" in t, plano(t)[:700])
+    caso("se ve cuánto costó cada documento y cuántos se aceptaron tal cual, con cambios o se descartaron", "Costo por documento" in t and "borroso.jpg" in t and "$0.0095" in t and "De 3 documentos ya decididos por una persona, 67 % se aceptaron tal cual" in t and "1 necesitaron el nivel superior" in t, plano(t)[:700])
     caso("el presupuesto se actualiza con lo gastado", "gastado $0.01" in t.replace("$0.0100", "$0.01") or "gastado $0.0100" in t, plano(t)[:200])
     caso("la hoja que se leyó sola (gastos.csv) nunca fue a la IA", all(x["nombre"] != "gastos.csv" for x in ped()) and len(ped()) == 4)
     # ── Sin presupuesto no pasa nada ──

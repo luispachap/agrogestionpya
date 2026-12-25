@@ -11,7 +11,7 @@
 //  Cierra quien tiene ese permiso (lo comprueba la base, como todo lo sensible).
 // ════════════════════════════════════════════════════════════════════════
 import { nuevoEvento, vigentes, negado } from "./eventos.js";
-import { sumarDinero } from "./calculos.js";
+import { sumarDinero, enPlural } from "./calculos.js";
 import { indirectoDe, enteros } from "./indirectos.js";
 import { estadoDeCompra } from "./compras.js";
 import { claseDeInsumo, yaEsCosto } from "./resultado.js";
@@ -133,9 +133,9 @@ export function cerrarMes({ permitido, eventos, costo, hoy, motivo = "", concili
   const s = estadoDeMes(eventos, costo.mes);
   if (s.estado === "cerrado") return { ok: false, dice: "Ese mes ya está cerrado. Para cambiarlo hay que reabrirlo y decir por qué." };
   if (s.estado === "reabierto" && !limpio(motivo)) return { ok: false, dice: "Es un cierre nuevo de un mes reabierto: hay que decir qué cambió." };
-  const avisos = costo.pendiente !== 0 ? [`Se cerró con ${costo.pendientes} importe(s) pendientes de distribuir. Quedan anotados; cuando se distribuyan saldrán como ajuste posterior.`] : [];
+  const avisos = costo.pendiente !== 0 ? [enPlural(`Se cerró con ${costo.pendientes} importe(s) pendiente(s) de distribuir. Queda(n) anotado(s); cuando se distribuya(n) [saldrá|saldrán] como ajuste posterior.`)] : [];
   if (conciliacion && conciliacion.cuadra === false) avisos.push("Se cerró con una diferencia entre la conciliación del personal y los costos del mes. Quedó anotada en el cierre: hay que revisarla.");
-  if (conciliacion?.problemas?.length) avisos.push(`La conciliación del personal dejó ${conciliacion.problemas.length} punto(s) por revisar. Están en la tarjeta de conciliación.`);
+  if (conciliacion?.problemas?.length) avisos.push(enPlural(`La conciliación del personal dejó ${conciliacion.problemas.length} punto(s) por revisar. Están en la tarjeta de conciliación.`));
   return { ok: true, avisos, evento: nuevoEvento({ tipo: T_CIERRE_MES, cuando, fecha, quien, azar, origen: s.cierre?.id || null, relacion: s.cierre ? "sustituye" : null,
     datos: { mes: costo.mes, motivo: limpio(motivo), renglones: costo.renglones.map(r => ({ parcelaId: r.parcelaId, nombre: r.nombre, directo: r.directo, indirecto: r.indirecto, completo: r.completo })),
       directo: costo.directo, indirecto: costo.indirecto, completo: costo.completo, pendiente: costo.pendiente, noProduccion: costo.noProduccion,

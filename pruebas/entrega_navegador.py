@@ -100,7 +100,7 @@ with sync_playwright() as p:
     while B.get_by_role("button", name="Mandarla").count(): B.get_by_role("button", name="Mandarla").first.click(); B.wait_for_timeout(400)
     f = foto(B)
     caso("el plan de hoy queda mandado: tres tareas, una por persona", f["indicaciones"] == 3, [(i.get("asignadoA"), i.get("parcelaId"), i.get("fecha"), i.get("estado")) for i in datos(B)["indicaciones"]])
-    caso("y un doble toque no lo duplica", B.locator(".plan-ya-mandada").count() == 2 and "3 tarea(s) para 3 persona(s)" in B.locator(".plan-mandado").inner_text(), plano(B.locator(".plan-mandado").inner_text())[:160])
+    caso("y un doble toque no lo duplica", B.locator(".plan-ya-mandada").count() == 2 and "3 tareas para 3 personas" in B.locator(".plan-mandado").inner_text(), plano(B.locator(".plan-mandado").inner_text())[:160])
 
     # ══ 4. 7:00 — llegan, checan y se les reparte de verdad ══
     def teclea(pg, pin):
@@ -163,7 +163,7 @@ with sync_playwright() as p:
     B.wait_for_timeout(2500); sinSubir = B.evaluate(COLA)
     caso("sin señal, las tres salidas se guardan en el teléfono y esperan (la nube no recibió nada)", sinSubir >= 3 and len(nube.t.get("eventos", {})) == antesEv and foto(B)["porTipo"].get("marca") == 6, [sinSubir, antesEv])
     B.evaluate("() => window.__agroIr('home')"); B.wait_for_timeout(400); t = plano(B.locator("body").inner_text())
-    caso("y la app lo dice en pantalla", "3 registro(s)" in t or "sin subir" in t.lower(), t[:300])
+    caso("y la app lo dice en pantalla", "3 registros" in t or "sin subir" in t.lower(), t[:300])
     nube.caida = False; B.evaluate("() => window.dispatchEvent(new Event('online'))")
     caso("al volver la señal suben solas, una vez cada una", subio(B, 60) and len(nube.t.get("eventos", {})) == antesEv + 3, [B.evaluate(COLA), len(nube.t.get("eventos", {})), antesEv])
     ir(B, "checador")
@@ -171,7 +171,7 @@ with sync_playwright() as p:
     caso("al encargado le llegó la aplicación y el artículo del almacén SIN salir ni volver a entrar", f["aplicaciones"] == 1 and f["inventario"] == 1, f)
     ir(B, "eldia"); B.get_by_role("button", name="Jornada").click(); B.wait_for_timeout(600)
     t = B.locator(".jornada").inner_text()
-    caso("la jornada compara el plan con lo que pasó: tres tareas, las tres con trabajo registrado", "De 3 tarea(s) mandadas" in t and "3 con trabajo registrado" in t, plano(t)[:200])
+    caso("la jornada compara el plan con lo que pasó: tres tareas, las tres con trabajo registrado", "De 3 tareas mandadas" in t and "3 con trabajo registrado" in t, plano(t)[:200])
     if B.get_by_label("Nota del cierre").count(): B.get_by_label("Nota del cierre").fill("Día normal; se descompuso la bomba del pozo")
     B.get_by_role("button", name="Cerrar la jornada").click(); B.wait_for_timeout(600)
     f = foto(B); caso("el encargado cierra la jornada: una foto, una vez", f["porTipo"].get("cierre_jornada") == 1 and "quedó cerrada" in B.locator(".jornada-dice").inner_text(), f["porTipo"])

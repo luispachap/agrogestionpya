@@ -259,7 +259,7 @@ with sync_playwright() as p:
     caso("con la base puesta, al externo se le sugiere $350 y se le dice que lo puede cambiar si se acordó otro", campo(B, "Pago por día").input_value() == "350" and "Lo de siempre es $350" in t, [campo(B, "Pago por día").input_value(), t[200:700]])
     campo(B, "Pago por día").fill("9000"); B.get_by_role("button", name="Continuar ›").click(); B.wait_for_timeout(500); B.get_by_role("button", name="✓ Enviar registro").click(); B.wait_for_timeout(3300)
     ir(B, "mis"); t = cuerpo(B); foto(B, "12-externo-mis-dias")
-    caso("en «Mis días» el externo ve que sus registros están pendientes y que nada está aprobado todavía", "2 registro(s) pendiente(s) de aprobación" in t and "$0" in t and "Pendiente" in t, t[:500])
+    caso("en «Mis días» el externo ve que sus registros están pendientes y que nada está aprobado todavía", "2 registros pendientes de aprobación" in t and "$0" in t and "Pendiente" in t, t[:500])
     subio(B); salir(B); B.get_by_placeholder("Tu correo o tu PIN").fill(ENC["correo"]); B.get_by_placeholder("Contraseña", exact=True).fill("contrasena-larga-1"); B.get_by_role("button", name="Entrar").click(); B.wait_for_timeout(3500)
     ir(B, "aprobacion-externos"); t = cuerpo(B); foto(B, "13-aprobar-externos")
     caso("al encargado le llegan los dos registros con quién, dónde y cuánto pide", "Pendientes 2" in t and "EXTERNO INVENTADO PEREZ" in t and "$350" in t and "$9,000" in t, t[:700])

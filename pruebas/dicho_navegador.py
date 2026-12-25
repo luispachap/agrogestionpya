@@ -49,7 +49,7 @@ with sync_playwright() as p:
 
     bur, t = decir(pg, "Hoy terminamos dos reguladores de deshierbe en San Felipe 4. Trabajaron siete personas y mañana tenemos que terminar lo que falta.")
     caso("la dirección vieja de «Dile a la app» cae en la conversación con AgroGestión", "AgroGestión" in pg.locator(".msj-cabeza h2").inner_text())
-    caso("lo que diría Miguel se entiende como UN avance, con unidad, gente y pendiente", "2 reguladores de deshierbe en San Felipe 4 · 7 persona(s) · quedó pendiente" in t and "Algo que se hizo · queda en Avances" in t and guardar(bur).count() == 1 and "nota · por confirmar" not in t, plano(t)[-700:])
+    caso("lo que diría Miguel se entiende como UN avance, con unidad, gente y pendiente", "2 reguladores de deshierbe en San Felipe 4 · 7 personas · quedó pendiente" in t and "Algo que se hizo · queda en Avances" in t and guardar(bur).count() == 1 and "nota · por confirmar" not in t, plano(t)[-700:])
     caso("se dice que el avance no es pago ni porcentaje", "no le registra el día a nadie ni genera pago. No se calcula porcentaje" in t)
     r = pg.locator(".msj-burbuja.asistente").last.inner_text()
     caso("AgroGestión contesta en la conversación, con su nombre, y dice que falta confirmar", r.startswith("AgroGestión") and "falta que lo confirmes" in r, plano(r))
@@ -114,7 +114,7 @@ with sync_playwright() as p:
     # al día siguiente, lo pendiente aparece como sugerencia en «El día»
     pg.clock.set_fixed_time("2026-11-21T07:00:00-06:00"); pg.evaluate("p => window.__agroIr(p)", "home"); pg.wait_for_timeout(300); pg.evaluate("p => window.__agroIr(p)", "eldia"); pg.wait_for_timeout(800)
     t = pg.locator("body").inner_text()
-    caso("al día siguiente «El día» recuerda lo pendiente y dice en qué se basa", "Quedó pendiente (1)" in t and "trabajaron 7 persona(s) en deshierbe en San Felipe 4: avanzaron 2 reguladores" in t and "No se dijo cuánto quedó pendiente" in t and "lo decide quien reparte el día" in t, plano(t)[:900])
+    caso("al día siguiente «El día» recuerda lo pendiente y dice en qué se basa", "Quedó pendiente (1)" in t and "trabajaron 7 personas en deshierbe en San Felipe 4: avanzaron 2 reguladores" in t and "No se dijo cuánto quedó pendiente" in t and "lo decide quien reparte el día" in t, plano(t)[:900])
     # UNA RESPUESTA CORTA (8 dic, de la llamada con Fito: contestó «Sí» y le dijo «No reconocí nada para registrar»).
     q = abrir(b, "5501", "2026-11-22T18:00:00-06:00"); ultimo = lambda: q.locator(".msj-burbuja.asistente").last.inner_text()
     decir(q, "Sí"); r = ultimo()

@@ -1,4 +1,4 @@
-import { unico } from "./calculos.js";
+import { unico, enPlural } from "./calculos.js";
 // ============================================================
 //  AgroGestión — Cargador de Excel
 //  Agroselectos P&A
@@ -451,7 +451,7 @@ export async function leerHojaCruda(file, { hoja } = {}) {
     encabezados: (todas[iEnc] || []).map(c => String(c).trim()),
     filas: todas.slice(iEnc + 1),
     renglonEncabezado: iEnc,
-    porque: iEnc > 0 ? `Se saltaron ${iEnc} renglón(es) de membrete antes de los encabezados.` : null,
+    porque: iEnc > 0 ? enPlural(`Se [saltó|saltaron] ${iEnc} renglón(es) de membrete antes de los encabezados.`) : null,
   };
 }
 
@@ -535,7 +535,7 @@ function leerCsvCrudo(texto) {
     encabezados: todas[iEnc] || [],
     filas: todas.slice(iEnc + 1),
     renglonEncabezado: iEnc,
-    porque: iEnc > 0 ? `Se saltaron ${iEnc} renglón(es) de membrete antes de los encabezados.` : null,
+    porque: iEnc > 0 ? enPlural(`Se [saltó|saltaron] ${iEnc} renglón(es) de membrete antes de los encabezados.`) : null,
   };
 }
 

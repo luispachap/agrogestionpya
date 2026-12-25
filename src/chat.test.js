@@ -441,7 +441,7 @@ test("lo_mas_viejo_sale_arriba_y_dice_cuanto_rato_lleva", () => {
   assert.equal(r.filas[0].horas, 27);
   assert.equal(r.filas[0].apura, true);
   assert.equal(r.filas[1].horas, 3);
-  assert.ok(r.dice.includes("el más viejo lleva 1 día(s)"));
+  assert.ok(r.dice.includes("el más viejo lleva 1 día"));
 });
 
 test("lo_ya_confirmado_deja_de_estar_colgado", () => {
@@ -498,7 +498,7 @@ test("el_resumen_del_dia_NO_cuenta_lo_que_nadie_confirmo", () => {
   assert.equal(r.movimientos.length, 1);
   assert.equal(r.colgados.length, 1);
   assert.equal(r.gastado, 1000);          // los 40,000 sin confirmar NO entran
-  assert.ok(r.dice.includes("Quedaron 1 sin confirmar"));
+  assert.ok(r.dice.includes("Quedó 1 sin confirmar"));
 });
 
 test("un_gasto_confirmado_sin_monto_no_entra_como_cero_y_se_dice_cuantos_son", () => {
@@ -657,7 +657,7 @@ test("dos_gastos_confirmados_del_mismo_mensaje_no_salen_como_un_total_pelon", ()
   };
   const res = resumenDelDia({ mensajes: [listo], fecha: "2026-09-08" });
   assert.equal(res.posiblesDuplicados.length, 1);
-  assert.ok(res.dice.includes("podrían ser el mismo"), res.dice);
+  assert.ok(res.dice.includes("podría ser el mismo"), res.dice);
   assert.ok(res.dice.includes("capturado dos veces"), res.dice);
 });
 

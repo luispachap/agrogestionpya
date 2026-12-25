@@ -37,7 +37,7 @@ test("un_mes_no_se_cierra_antes_de_que_termine_ni_dos_veces_y_lo_cierra_quien_ti
   assert.equal(cerrar([], { permitido: false }).ok, false, "entrar como administrador en un aparato sin el permiso no basta");
   assert.equal(cerrar([], { quien: ENC, permitido: true }).ok, true);
   const r = cerrar([]);
-  assert.ok(r.ok); assert.equal(r.evento.datos.completo, 2190); assert.equal(r.evento.datos.pendiente, 600); assert.match(r.avisos[0], /pendientes de distribuir/);
+  assert.ok(r.ok); assert.equal(r.evento.datos.completo, 2190); assert.equal(r.evento.datos.pendiente, 600); assert.match(r.avisos[0], /1 importe pendiente de distribuir\. Queda anotado/);
   assert.equal(estadoDeMes([r.evento], "2026-11").estado, "cerrado"); assert.equal(estadoDeMes([r.evento], "2026-10").estado, "abierto");
   assert.equal(cerrar([r.evento]).ok, false); assert.deepEqual(mesesCerrados([r.evento]), ["2026-11"]);
 });

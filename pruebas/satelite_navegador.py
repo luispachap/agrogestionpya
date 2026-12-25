@@ -59,7 +59,7 @@ with sync_playwright() as p:
     caso("la capa se pinta encima del mapa, en cuadros, sólo sobre la parcela", pg.locator("img.mp-pixelada").count() == 1 and pg.locator(".mp-escala").count() == 1)
     tira = [x.inner_text().replace("\n", " ") for x in pg.locator(".mp-fecha").all()]
     caso("cada fecha dice su estado: lectura, parcial o nube", tira[0].startswith("5 oct 0.2") and tira[1] == "20 oct nube" and tira[2] == "4 nov parcial" and tira[3].startswith("14 nov 0.7"), tira)
-    caso("la línea del tiempo sólo usa las lecturas completas", "evolución en el ciclo (desde el 1 oct 2026)" in t.lower() and "2 fecha(s) con lectura completa; 2 no entran a la línea" in t and pg.locator(".mp-grafica circle[r='11']").count() == 2, plano(t)[700:1100])
+    caso("la línea del tiempo sólo usa las lecturas completas", "evolución en el ciclo (desde el 1 oct 2026)" in t.lower() and "2 fechas con lectura completa; 2 no entran a la línea" in t and pg.locator(".mp-grafica circle[r='11']").count() == 2, plano(t)[700:1100])
     ev = de(pg, "lectura_satelital"); d0 = ev[0]["datos"] if ev else {}
     caso("se guardó un resumen por pasada, sin la imagen", len(ev) == 4 and set(d0["indices"].keys()) == {"ndvi", "ndmi"} and d0["fuente"] == "planetary-computer" and d0["resolucionM"] == 10 and "valores" not in d0 and len(str(d0)) < 1200, {k: d0.get(k) for k in ("dia", "plataforma", "nubesEscena", "fuente")})
     caso("se pidió el catálogo y UN recorte por fecha (el modo de desarrollo monta la pantalla dos veces: el catálogo puede salir doble)", pedidos["catalogo"] <= 2 and pedidos["analisis"] == 4 and pedidos["color"] == 0 and not pedidos["otros"], pedidos)

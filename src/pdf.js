@@ -32,6 +32,7 @@
 
 /* ════════════ SACAR EL TEXTO ════════════ */
 
+import { enPlural } from "./calculos.js";
 let _pdfjs = null;
 
 // Carga el lector una sola vez. Si falla —sin señal, por ejemplo— devuelve el
@@ -105,7 +106,7 @@ export function claseDePdf({ renglones, paginas, minimoPorPagina = 3 }) {
     // No se calla ni devuelve un archivo vacío: se dice qué es y qué hacer.
     dice: n === 0
       ? "Este PDF no trae texto: es un escaneo (una foto metida en un PDF). Se puede leer como foto."
-      : `Este PDF casi no trae texto (${n} renglón(es) en ${p} página(s)): parece un escaneo. Se puede leer como foto.`,
+      : enPlural(`Este PDF casi no trae texto (${n} renglón(es) en ${p} página(s)): parece un escaneo. Se puede leer como foto.`),
   };
 }
 
@@ -241,7 +242,7 @@ export function comoHoja(entrada) {
           encabezados: enc.celdas.map(c => c.texto),
           filas: porPos,
           renglonEncabezado: iEnc,
-          porque: iEnc > 0 ? `Se saltaron ${iEnc} renglón(es) antes de los encabezados.` : null,
+          porque: iEnc > 0 ? enPlural(`Se [saltó|saltaron] ${iEnc} renglón(es) antes de los encabezados.`) : null,
         };
       }
     }
@@ -261,6 +262,6 @@ export function comoHoja(entrada) {
     encabezados: filas[iEnc] || [],
     filas: filas.slice(iEnc + 1),
     renglonEncabezado: iEnc,
-    porque: iEnc > 0 ? `Se saltaron ${iEnc} renglón(es) antes de los encabezados.` : null,
+    porque: iEnc > 0 ? enPlural(`Se [saltó|saltaron] ${iEnc} renglón(es) antes de los encabezados.`) : null,
   };
 }

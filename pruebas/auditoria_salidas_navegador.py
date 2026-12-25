@@ -119,11 +119,11 @@ with sync_playwright() as p:
     tab(A, "De un Excel")
     A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
     tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
-    caso("la hoja de envíos se lee: envíos, kilos, importe y lo que el cliente ha dado", "2 envío(s), 1,000 kg, $75,000" in tx and "ha dado $54,000" in tx and "Guardar en Deudas lo que dio (2)" in tx, tx[-900:])
-    caso("la parcela que casa con una se propone y la que no, se pide", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Parcela de Lugar raro").input_value() == "" and "1 envío(s) se quedan fuera" in tx, tx[-400:])
+    caso("la hoja de envíos se lee: envíos, kilos, importe y lo que el cliente ha dado", "2 envíos, 1,000 kg, $75,000" in tx and "ha dado $54,000" in tx and "Guardar en Deudas lo que dio (2)" in tx, tx[-900:])
+    caso("la parcela que casa con una se propone y la que no, se pide", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Parcela de Lugar raro").input_value() == "" and "1 envío se queda fuera" in tx, tx[-400:])
     caso("el cultivo se propone cuando es uno del catálogo", A.get_by_label("Cultivo de los envíos").input_value() == "Chile")
     A.get_by_label("Poner 4.5 hectáreas a Parcela uno").check()
-    A.get_by_role("button", name="Meter 1 envío(s)").click(); A.wait_for_timeout(900); subio(A)
+    A.get_by_role("button", name="Meter 1 envío").click(); A.wait_for_timeout(900); subio(A)
     nuevas = [r for r in salidas_nube() if ev(r).get("cliente") == "COMPRADOR DE EXCEL"]
     d = ev(nuevas[0]) if nuevas else {}
     caso("el envío queda como salida con su peso neto dicho, sus categorías y su nota", len(nuevas) == 1 and d.get("pesadas") == [{"neto": 800, "sinBascula": True, "ticket": "", "folio": ""}] and [(c["categoria"], c["kg"], c["precioKg"]) for c in d.get("categorias", [])] == [("Segunda", 300, 40), ("Primera", 500, 90)] and "adelantado" in d.get("nota", "") and nuevas[0].get("fecha") == "2026-11-03", d)
@@ -134,7 +134,7 @@ with sync_playwright() as p:
     tab(A, "De un Excel"); A.get_by_label("Escoger el Excel de envíos").set_input_files(str(XLS)); A.wait_for_timeout(2500)
     tx = A.locator("[aria-label='Envíos de un Excel']").inner_text()
     caso("y se acuerda de qué parcela y de qué cultivo se dijo que eran", A.get_by_label("Parcela de Parcela uno").input_value() == "p1" and A.get_by_label("Cultivo de los envíos").input_value() == "Chile")
-    caso("subir la misma hoja otra vez no duplica", "1 envío(s) ya estaban" in tx and A.get_by_role("button", name="Meter 0 envío(s)").is_disabled() and len(salidas_nube()) == antes + 1, tx[-300:])
+    caso("subir la misma hoja otra vez no duplica", "1 envío ya estaba" in tx and A.get_by_role("button", name="Meter 0 envíos").is_disabled() and len(salidas_nube()) == antes + 1, tx[-300:])
     # 24 dic: lo que el cliente ha dado queda en Deudas de un toque, y se le baja lo que ya se le entregó.
     junto = lambda r: {**r, **(r.get("datos") or {})}; deudas = lambda: {x["concepto"]: x for x in map(junto, t.get("creditos", {}).values())}; gastos = lambda: [junto(r) for r in t.get("egresos", {}).values()]
     caja = A.locator("[aria-label='Lo que el cliente ha dado']"); tx = caja.inner_text()
@@ -153,12 +153,12 @@ with sync_playwright() as p:
     A.locator("input[type=file]").first.set_input_files(str(XLS2)); A.wait_for_timeout(3500)
     caso("al subirla se abre sola su ventana, que dice a dónde va (no hay que buscarla en la lista)", A.locator("[aria-label='Envíos de una cosecha']").count() == 1, A.locator("body").inner_text()[-500:])
     tarjeta = A.locator("[aria-label='Envíos de una cosecha']")
-    caso("en Importar documentos la hoja de envíos se reconoce y dice a dónde va", tarjeta.count() == 1 and "1 envío(s), 160 kg, $13,600" in tarjeta.inner_text(), A.locator("body").inner_text()[-600:])
+    caso("en Importar documentos la hoja de envíos se reconoce y dice a dónde va", tarjeta.count() == 1 and "1 envío, 160 kg, $13,600" in tarjeta.inner_text(), A.locator("body").inner_text()[-600:])
     if tarjeta.count():
         tarjeta.get_by_role("button", name="Pasarlos a Salida por báscula").click(); A.wait_for_timeout(1200)
         tx = A.locator("[aria-label='Envíos de un Excel']").inner_text() if A.locator("[aria-label='Envíos de un Excel']").count() else ""
-        caso("y de ahí llega a Salida por báscula con los envíos ya leídos", "1 envío(s), 160 kg" in tx and A.get_by_label("Parcela de Parcela uno").input_value() == "p1", tx[:400])
-        A.get_by_role("button", name="Meter 1 envío(s)").click(); A.wait_for_timeout(900); subio(A)
+        caso("y de ahí llega a Salida por báscula con los envíos ya leídos", "1 envío, 160 kg" in tx and A.get_by_label("Parcela de Parcela uno").input_value() == "p1", tx[:400])
+        A.get_by_role("button", name="Meter 1 envío").click(); A.wait_for_timeout(900); subio(A)
         caso("y se guardan como salida", len([r for r in salidas_nube() if ev(r).get("cliente") == "SEGUNDO COMPRADOR"]) == 1)
     # El mismo archivo subido OTRA VEZ en Importar (quedó sin incorporar): se vuelve a leer, no se rechaza.
     ir(A, "importar"); A.wait_for_timeout(600); recibidos_antes = len([r for r in t.get("eventos", {}).values() if r.get("tipo") == "doc_recibido"])

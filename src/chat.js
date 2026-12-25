@@ -81,7 +81,7 @@
 //  Sus pruebas están en src/chat.test.js.
 // ============================================================
 
-import { fechaLocal, sumarDinero, fmt, diaDe, fechaDicha } from "./calculos.js";
+import { fechaLocal, sumarDinero, fmt, diaDe, fechaDicha, enPlural } from "./calculos.js";
 import { entenderLoDicho } from "./voz.js";
 import { leerFertiriego, validarFertiriego, indicacionDesdeHoja } from "./fertiriego.js";
 
@@ -118,9 +118,9 @@ function horasEntre(a, b) {
 const enHoras = (h) => {
   if (h === null) return "no se sabe desde cuándo";
   if (h < 1) return "menos de una hora";
-  if (h < 24) return `${Math.round(h)} hora(s)`;
+  if (h < 24) return enPlural(`${Math.round(h)} hora(s)`);
   const d = Math.floor(h / 24);
-  return `${d} día(s)`;
+  return enPlural(`${d} día(s)`);
 };
 
 /* ════════════ EL ORIGEN: DE DÓNDE SALIÓ CADA MOVIMIENTO ════════════ */
@@ -389,7 +389,7 @@ export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy } 
         if (p.renglones.length === 0) falta.push("los movimientos renglón por renglón");
         p.porque += p.renglones.length === 0
           ? " El papel no trajo los renglones, sólo los saldos: sin los movimientos no hay con qué comprobarlo, y sin comprobarlo no alimenta ningún reporte."
-          : ` Trae ${p.renglones.length} renglón(es). Todavía le falta cuadrar (saldo anterior + abono − cargo = saldo del renglón): hasta que cuadre no alimenta ningún reporte.`;
+          : enPlural(` Trae ${p.renglones.length} renglón(es). Todavía le falta cuadrar (saldo anterior + abono − cargo = saldo del renglón): hasta que cuadre no alimenta ningún reporte.`);
       }
       // Se calcula al final, cuando ya se sabe todo lo que faltó.
       p.seguro = falta.length === 0 && !p.porComprobar;
@@ -478,7 +478,7 @@ export function clasificarMensaje({ mensaje, personas, parcelas, insumos, hoy } 
       ? (m.foto || m.audio
         ? "No se entendió qué es. El mensaje se queda completo, con su foto o su audio, marcado como por identificar: una persona lo resuelve en diez segundos."
         : "No se entendió qué es. El mensaje se queda tal cual, marcado como por identificar.")
-      : `Se entendieron ${movimientos.length} movimiento(s): ${movimientos.map(p => p.tipo).join(", ")}.` +
+      : enPlural(`Se [entendió|entendieron] ${movimientos.length} movimiento(s): ${movimientos.map(p => p.tipo).join(", ")}.`) +
         (pares.length > 0 ? ` ${pares.map(p => p.dice).join(" ")}` : "") +
         (confianza === "media" && pares.length === 0 ? " Falta completar algo antes de confirmarlos." : ""),
   };
@@ -750,14 +750,14 @@ export function estadoDeConfirmacion(mensaje) {
   if (sinFirma > 0) {
     return {
       ...base, estado: "pendiente", cuentaComoMovimiento: false,
-      dice: `${sinFirma} de ${movs.length} aparece(n) resuelto(s) pero sin quién lo hizo. Hay que confirmarlo con nombre: un movimiento que nadie firmó no se puede aclarar después.`,
+      dice: enPlural(`${sinFirma} de ${movs.length} aparece(n) resuelto(s) pero sin quién lo hizo. Hay que confirmarlo con nombre: un movimiento que nadie firmó no se puede aclarar después.`),
     };
   }
   if (pendientes > 0) {
     return {
       ...base, estado: "pendiente", cuentaComoMovimiento: false,
       dice: pendientes === movs.length
-        ? `Esperando confirmación: ${movs.length} movimiento(s) sin revisar.`
+        ? enPlural(`Esperando confirmación: ${movs.length} movimiento(s) sin revisar.`)
         : `Van ${movs.length - pendientes} de ${movs.length}; quedan ${pendientes} sin revisar.`,
     };
   }
@@ -846,7 +846,7 @@ export function hiloDeMensajes(mensajes) {
   }
   for (const d of dias) {
     d.cuantos = d.mensajes.length;
-    d.dice = `${d.cuantos} mensaje(s) de ${d.dePersonas.join(", ")}.`;
+    d.dice = enPlural(`${d.cuantos} mensaje(s) de ${d.dePersonas.join(", ")}.`);
   }
 
   return {
@@ -855,8 +855,8 @@ export function hiloDeMensajes(mensajes) {
     // inventarle una fecha, y un mensaje con fecha inventada estorba más de
     // lo que ayuda cuando hay que reconstruir un día.
     dice: sinHora.length === 0
-      ? `${conHora.length} mensaje(s) en ${dias.length} día(s).`
-      : `${conHora.length} mensaje(s) en ${dias.length} día(s), y ${sinHora.length} sin hora: de ésos no se sabe de qué día son, así que quedan aparte y no se ponen en hoy.`,
+      ? enPlural(`${conHora.length} mensaje(s) en ${dias.length} día(s).`)
+      : enPlural(`${conHora.length} mensaje(s) en ${dias.length} día(s), y ${sinHora.length} sin hora: de ésos no se sabe de qué día son, así que quedan aparte y no se ponen en hoy.`),
   };
 }
 
@@ -915,7 +915,7 @@ export function pendientesDeConfirmar(mensajes, { ahora, horasParaApurar = 8 } =
     sinHora: filas.filter(f => f.horas === null),
     dice: filas.length === 0
       ? "No hay nada esperando confirmación."
-      : `${filas.length} mensaje(s) esperando confirmación` +
+      : enPlural(`${filas.length} mensaje(s) esperando confirmación`) +
         (conHora[0] ? `; el más viejo lleva ${enHoras(conHora[0].horas)}.` : ", y de ninguno se sabe desde cuándo."),
   };
 }
@@ -1000,22 +1000,22 @@ export function resumenDelDia({ mensajes, fecha } = {}) {
   if (movimientos.length === 0) partes.push("Hoy no se confirmó ningún movimiento.");
   else partes.push(`Se confirmaron ${movimientos.length}: ${Object.entries(porTipo).map(([t, n]) => `${n} ${t}`).join(", ")}.`);
   if (conMonto.length > 0) partes.push(`Gasto confirmado del día: ${fmt(gastado)}.`);
-  if (sinMonto > 0) partes.push(`${sinMonto} gasto(s) confirmado(s) sin monto capturado: no entran en esa suma.`);
+  if (sinMonto > 0) partes.push(enPlural(`${sinMonto} gasto(s) confirmado(s) sin monto capturado: no entra(n) en esa suma.`));
   if (duplicados.length > 0) {
     partes.push(
-      `Ojo: ${duplicados.length} par(es) de movimientos confirmados salieron del mismo mensaje y podrían ser el mismo, ` +
+      enPlural(`Ojo: ${duplicados.length} par(es) de movimientos confirmados [salió|salieron] del mismo mensaje y [podría|podrían] ser el mismo, `) +
       `capturado dos veces. ${duplicados.map(d => d.dice).join(" ")}`
     );
   }
-  if (colgados.length > 0) partes.push(`Quedaron ${colgados.length} sin confirmar.`);
-  if (porIdentificar.length > 0) partes.push(`${porIdentificar.length} mensaje(s) por identificar.`);
-  if (cerradosSinMovimiento.length > 0) partes.push(`${cerradosSinMovimiento.length} mensaje(s) ya revisado(s) del que no salió ningún movimiento.`);
+  if (colgados.length > 0) partes.push(enPlural(`[Quedó|Quedaron] ${colgados.length} sin confirmar.`));
+  if (porIdentificar.length > 0) partes.push(enPlural(`${porIdentificar.length} mensaje(s) por identificar.`));
+  if (cerradosSinMovimiento.length > 0) partes.push(enPlural(`${cerradosSinMovimiento.length} mensaje(s) ya revisado(s) del que no salió ningún movimiento.`));
   if (rechazados.length > 0) partes.push(`${rechazados.length} se rechazó(aron), con su motivo.`);
   if (sinFecha.length > 0) {
     partes.push(
-      `Aparte: ${sinFecha.length} mensaje(s) sin fecha que se entienda, así que no entran en ningún día` +
+      enPlural(`Aparte: ${sinFecha.length} mensaje(s) sin fecha que se entienda, así que no entra(n) en ningún día`) +
       (movimientosSinFecha.length > 0
-        ? ` — y traen ${movimientosSinFecha.length} movimiento(s) ya confirmado(s)` +
+        ? enPlural(" — y trae(n) ", sinFecha.length) + enPlural(`${movimientosSinFecha.length} movimiento(s) ya confirmado(s)`) +
           (conMontoSinFecha.length > 0 ? `, ${fmt(gastadoSinFecha)} que no están en el total de ningún día` : "") +
           `. Ponles fecha para que cuenten.`
         : `.`)

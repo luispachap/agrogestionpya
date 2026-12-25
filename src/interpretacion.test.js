@@ -112,7 +112,7 @@ test("el_costo_maximo_se_dice_antes_de_gastar_y_el_presupuesto_se_dice_en_palabr
   assert.equal(hastaEnDolares(11450), "$0.02", "«hasta» nunca dice menos de lo que puede costar"); assert.equal(hastaEnDolares(229000), "$0.23"); assert.equal(hastaEnDolares(7450), "$0.0075");
   assert.equal(enDolares(7450), "$0.0075"); assert.equal(enDolares(4000000), "$4.00"); assert.equal(enDolares(0), "$0");
   const p = estadoDelPresupuesto({ tope: 4000000, gastado: 1250000, apartado: 50000, lecturas: 310 });
-  assert.equal(p.queda, 2700000); assert.equal(p.agotado, false); assert.match(p.dice, /Autorizado \$4\.00 · gastado \$1\.25 en 310 lectura\(s\) · queda \$2\.70/);
+  assert.equal(p.queda, 2700000); assert.equal(p.agotado, false); assert.match(p.dice, /Autorizado \$4\.00 · gastado \$1\.25 en 310 lecturas · queda \$2\.70/);
   assert.equal(estadoDelPresupuesto({ tope: 4000000, gastado: 4000000 }).agotado, true);
   assert.equal(estadoDelPresupuesto(null).seSabe, false, "si no se pudo consultar, no se manda nada");
 });

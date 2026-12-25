@@ -53,7 +53,7 @@ test("lo_que_la_app_ya_registro_que_gano_de_mas_se_integra_solo_y_no_se_duplica_
 
 test("las_bonificaciones_de_la_pantalla_vieja_no_se_integran_solas_pero_se_avisan", () => {
   const r = sdi(con([]), { bonificaciones: [{ trabajadorId: "t-ana", monto: 2000, anio: 2026, concepto: "Bono de cosecha" }, { monto: 500, anio: 2020, concepto: "Viejo" }] });
-  assert.equal(r.monto, 384); assert.equal(r.completo, false); assert.match(r.falta[0], /1 bonificación\(es\).*Bono de cosecha 2026/);
+  assert.equal(r.monto, 384); assert.equal(r.completo, false); assert.match(r.falta[0], /1 bonificación.*Bono de cosecha 2026/);
 });
 
 test("una_percepcion_sin_valor_o_mal_capturada_no_entra", () => {

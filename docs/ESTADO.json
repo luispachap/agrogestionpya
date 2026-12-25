@@ -3591,6 +3591,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Contesta lo que falta de la semana y lo que se quedó sin pagar de las anteriores, y el trabajo de varios días junto por lugar."
+  },
+  {
+   "n": 306,
+   "modulo": "Todas las pantallas",
+   "que": "Trescientas frases escritas con paréntesis («1 insumo(s) no se han contado», «3342 movimiento(s)»): así no habla nadie, y con uno el verbo no concordaba",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Cada frase dice la forma que va con su número. Una prueba cuida que no vuelva a escribirse ninguna así."
   }
  ],
  "no_se_pudo": [

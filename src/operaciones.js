@@ -24,6 +24,7 @@
 //  · Lo que todavía no tiene su operación conectada se dice, y se manda a su
 //    pantalla; no se guarda «parecido» por otro lado.
 // ============================================================
+import { enPlural } from "./calculos.js";
 import { quienLoDijo } from "./capturasChat.js";
 import { registrarAvance, unidadDe, actividadDicha, decirUnidad } from "./avances.js";
 import { entenderLoDicho, numerosDichos, aQuienesSeRefiere, deQueParcela } from "./voz.js";
@@ -141,7 +142,7 @@ export function decirPropuesta(p, de = {}) {
   const d = p.datos, maquina = maquinaDeLoDicho(p, de);
   if (maquina && p.tipo === "incidencia") return `Descompostura de ${maquina.nombre}`;
   if (maquina) return `${decirPropuesta(p)} · para ${maquina.nombre}`;
-  if (p.tipo === "avance") return `${d.cantidad ? `${d.cantidad.valor} ${d.unidad ? decirUnidad(d.unidad, d.cantidad.valor) : d.cantidad.unidad}` : "Avance"}${d.actividad ? ` de ${d.actividad}` : ""}${d.parcelaNombre ? ` en ${d.parcelaNombre}` : ""}${d.personasN ? ` · ${d.personasN} persona(s)` : ""}${d.pendiente ? " · quedó pendiente" : ""}`;
+  if (p.tipo === "avance") return `${d.cantidad ? `${d.cantidad.valor} ${d.unidad ? decirUnidad(d.unidad, d.cantidad.valor) : d.cantidad.unidad}` : "Avance"}${d.actividad ? ` de ${d.actividad}` : ""}${d.parcelaNombre ? ` en ${d.parcelaNombre}` : ""}${d.personasN ? enPlural(` · ${d.personasN} persona(s)`) : ""}${d.pendiente ? " · quedó pendiente" : ""}`;
   if (p.tipo === "prestamo") return `Solicitud de préstamo${d.monto != null ? ` de $${d.monto.toLocaleString("es-MX")}` : ""}${d.personas.length === 1 ? ` para ${d.personas[0].nombre}` : ""}`;
   if (p.tipo === "gasto") return `Gasto${d.monto != null ? ` de $${d.monto.toLocaleString("es-MX")}` : ""}${d.precioUnitario != null && d.cantidad?.valor ? ` (${d.cantidad.valor.toLocaleString("es-MX")} ${d.cantidad.unidad || ""} × ${pesos(d.precioUnitario)})`.replace(/\s+×/, " ×") : ""}${d.pagadoCon ? ` · ${FORMAS_DE_PAGO.find(f => f.clave === d.pagadoCon)?.nombre || d.pagadoCon}` : ""}`;
   if (p.tipo === "actividad") return `Trabajo de ${d.personas.map(x => x.nombre).join(", ") || "—"}${d.parcelaNombre ? ` en ${d.parcelaNombre}` : ""}`;
@@ -193,7 +194,7 @@ export function ejecutar(propuesta, { mensaje, quien, cuando, fecha, parcelas = 
     r.evento.datos.origen = origen;
     return { ok: true, escrituras: [{ coleccion: "eventos", registro: r.evento }], dice: `Descompostura: quedó en Maquinaria y vehículos (${maquina.nombre}). Cuando quede, ahí mismo se dice.` };
   }
-  if (p.tipo === "actividad") return { ok: true, dice: `Trabajo de ${d.personas.length} persona(s): quedó en Actividades.`, escrituras: d.personas.map(per => ({ coleccion: "actividades", registro: { ...comun, parcelaId: d.parcelaId, tipo: "Trabajo de campo", horas: d.horas, trabajadorId: per.id, nota: p.frase } })) };
+  if (p.tipo === "actividad") return { ok: true, dice: enPlural(`Trabajo de ${d.personas.length} persona(s): quedó en Actividades.`), escrituras: d.personas.map(per => ({ coleccion: "actividades", registro: { ...comun, parcelaId: d.parcelaId, tipo: "Trabajo de campo", horas: d.horas, trabajadorId: per.id, nota: p.frase } })) };
   // Con la MISMA forma que usan sus pantallas (si no, la pantalla no lo enseña o truena al leerlo).
   // De lo que hace falta se guarda lo dicho en las notas; los productos no se inventan.
   if (p.tipo === "necesidad") return una("solicitudes_compra", { ...comun, notas: p.frase, items: [], estado: "pendiente", paraQuien: d.paraQuien, creadaPor: { id: mensaje.de?.id || quien.id, nombre: mensaje.de?.nombre || quien.nombre || "", rol: mensaje.de?.rol || quien.rol } });

@@ -6,7 +6,7 @@ import { OPERACION_DE, OPERACIONES } from "../eventos.js";
 import { catalogoEn as catalogoDeActividades, porLigar as actividadesPorLigar, guardarActividad, ligarTexto as ligarTextoDeActividad, ponerRequisito, AMBITOS as AMBITOS_DE_ACTIVIDAD, CLASES_DE_REQUISITO } from "../actividades.js";
 import { organizacionEn, superiorDe, crearUnidad, cambiarUnidad, cerrarUnidad, nombrarResponsable, quitarResponsable, adscribir, quitarAdscripcion, apoyar, cancelarHecho, historialDe as historialDeOrg, estructuraProvisional, CLASES as CLASES_DE_UNIDAD, OPERACION as OPERACION_ORG, LO_QUE_NO_ES as LO_QUE_NO_ES_EL_MAPA, T_UNIDAD as T_UNIDAD_ORG } from "../organizacion.js";
 import { fechaLarga } from "../icons.jsx";
-import { fechaDicha } from "../calculos";
+import { fechaDicha, enPlural } from "../calculos";
 import { today, puedeOp, seOfrece, PorValidar, YMas } from "../piezas.jsx";
 
 /* ════════════ ARRANQUE LIMPIO ════════════ */
@@ -173,7 +173,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
                 <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}><span className="badge">{CLASES_DE_UNIDAD[u.clase]}</span>{u.provisional && <span className="badge badge-gold">Por validar</span>}</div>
               </div>
               <div className="text-xs" style={{ marginTop: 3, color: u.responsable ? undefined : "var(--gold)" }}>{u.responsable ? `Responde: ${u.responsable.nombre}${u.responsable.provisional ? " (por confirmar)" : ""}` : "Sin responsable"}{u.huerfana ? " · falta decir de quién depende" : ""}</div>
-              <div className="text-xs text-muted">{u.miembros.length} persona(s){u.apoyos.length ? ` · ${u.apoyos.length} de apoyo` : ""}</div>
+              <div className="text-xs text-muted">{u.miembros.length}{enPlural(" persona(s)", u.miembros.length)}{u.apoyos.length ? ` · ${u.apoyos.length} de apoyo` : ""}</div>
               {abierta === u.id && (
                 <div style={{ marginTop: 8, borderTop: "1px solid var(--border-soft)", paddingTop: 8 }}>
                   {u.miembros.map(m => <div key={m.personaId} className="flex-b text-sm" style={{ padding: "3px 0", gap: 8 }}><span>{m.nombre} <span className="text-xs text-muted">· desde {fechaDicha(m.desde)}</span></span>{puede && fecha === hoy && <button className="btn-ghost text-xs" onClick={() => abre("sale", { personaId: m.personaId, unidadId: u.id })}>Sacar</button>}</div>)}
@@ -213,7 +213,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
 
         {tab === "gente" && <>
           <div className="card" style={{ padding: 12 }}>
-            <div className="text-sm">{gente.length} persona(s) en el catálogo · <b>{org.sinEquipo.length}</b> sin equipo.</div>
+            <div className="text-sm">{gente.length}{enPlural(" persona(s) en el catálogo · ", gente.length)}<b>{org.sinEquipo.length}</b> sin equipo.</div>
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>A nadie se le pone equipo ni superior solo: se captura en el mapa, persona por persona.</div>
           </div>
           {gente.map(g => { const d = org.dePersona(g.id), s = superiorDe(org, g.id); return (
@@ -256,7 +256,7 @@ function Organizacion({ data, add, upd, session, onClose }) {
                   </div>
                   {actAbierta === a.id && (
                     <div style={{ marginTop: 6 }}>
-                      <div className="text-xs text-muted">Para sugerir la especialidad: {a.umbral.dias} días distintos y {a.umbral.horas} horas en {a.umbral.meses} meses, con {a.umbral.confirmadas} jornada(s) confirmada(s){a.umbralPropio ? "" : " (provisional)"}. Sugerir no es acreditar ni autorizar.</div>
+                      <div className="text-xs text-muted">Para sugerir la especialidad: {a.umbral.dias} días distintos y {a.umbral.horas} horas en {a.umbral.meses} meses, con {a.umbral.confirmadas}{enPlural(" jornada(s) confirmada(s)", a.umbral.confirmadas)}{a.umbralPropio ? "" : " (provisional)"}. Sugerir no es acreditar ni autorizar.</div>
                       {catalogo.equivalencias.filter(q => q.actividadId === a.id).length > 0 && <div className="text-xs text-muted">También se escribe: {catalogo.equivalencias.filter(q => q.actividadId === a.id).map(q => `«${q.escrito}»`).join(", ")}</div>}
                       {a.requisitos.map(r => (
                         <div key={r.id} className="org-requisito" style={{ padding: "4px 0" }}>

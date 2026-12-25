@@ -247,6 +247,6 @@ test("un_archivo_con_renglones_perdidos_NO_es_confiable_aunque_lo_demas_cuadre",
   const v = validarEstado({ saldoInicial: 92693.60, saldoFinal: SALDO_FINAL, movimientos, descartadas });
   assert.equal(v.confiable, false);
   assert.equal(v.descartadas.length, 1);
-  assert.ok(v.porque.includes("no se pudieron leer"));
+  assert.ok(v.porque.includes("no se pudo leer"));
   assert.ok(v.porque.includes("puede cuadrar solo y aun así faltar dinero"));
 });

@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 // por eso una pantalla puede salir a su propio archivo y traer de aquí lo que necesita.
 import { AVISO, DIALOGO, agregarAviso, avisar, preguntar, vigentesDe } from "./avisar.js";
 import { comoSeInstala, hayAvisoDeInstalar, alCambiarInstalacion, pedirInstalacion, estaInstalada, estadoEnLaBarra, PERFIL_EN_LA_BARRA } from "./instalar.js";
-import { unico, idDeCosecha, revisarCultivo, fechaDicha } from "./calculos.js";
+import { unico, idDeCosecha, revisarCultivo, fechaDicha, enPlural } from "./calculos.js";
 import { nombreSiembra, anioSiembra } from "./siembras.js";
 import { useState, useEffect, useRef, useMemo, createContext, useContext } from "react";
 import { OPERACION_DE, OPERACIONES, SOLO_OTORGADOS, FUERA_DEL_ADMINISTRADOR } from "./eventos.js";
@@ -875,7 +875,7 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
   const [f, setF] = useState({}); const [dice, setDice] = useState("");
   const puede = !!add && ["admin", "encargado"].includes(session.role);
   const sg = seguimientoDe(data), seg = (clase, llave) => sg.lista.find(x => x.clase === clase && (x.ev ? x.ev === llave : `${x.compraId}|${x.i}` === llave));
-  const etiqueta = (x) => (!x ? "" : `${x.dias === 0 ? "de hoy" : `lleva ${x.dias} día(s)`}${x.responsable ? ` · ${x.responsable}` : ""}`);
+  const etiqueta = (x) => (!x ? "" : `${x.dias === 0 ? "de hoy" : enPlural(`lleva ${x.dias} día(s)`)}${x.responsable ? ` · ${x.responsable}` : ""}`);
   if (!porRecibir.length && !porValuar.length && !sg.diferencias.length) return null;
   const pon = (k, cambio) => setF(v => ({ ...v, [k]: { ...(v[k] || {}), ...cambio } }));
   const recibir = (c, p) => {
@@ -910,7 +910,7 @@ export function RecepcionDeCompras({ data, add, session = {} }) {
         <div className="text-sm font-bold" style={{ marginTop: 8 }}>Pendiente de valoración</div>
         <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Ya están en el almacén y se pueden usar, pero no se sabe cuánto costaron. Mientras tanto no le cargan costo a nadie; al poner el precio, lo que ya se haya usado se ajusta solo, aparte y con su causa.</div>
         {porValuar.map(p => <div key={p.ev} style={{ display: "flex", gap: 6, alignItems: "flex-end", marginTop: 6 }}>
-          <span className="text-sm" style={{ flex: 1 }}>{fmtN(p.cantidad)} {p.unidad} de {p.articulo}<div className="text-xs text-muted">{fechaDicha(p.fecha)} · recibió {p.recibio}{seg("sin_precio", p.ev) ? ` · sin precio desde hace ${seg("sin_precio", p.ev).dias} día(s)` : ""}</div></span>
+          <span className="text-sm" style={{ flex: 1 }}>{fmtN(p.cantidad)} {p.unidad} de {p.articulo}<div className="text-xs text-muted">{fechaDicha(p.fecha)} · recibió {p.recibio}{seg("sin_precio", p.ev) ? enPlural(` · sin precio desde hace ${seg("sin_precio", p.ev).dias} día(s)`) : ""}</div></span>
           <label className="text-xs text-muted" style={{ width: 120 }}>Precio por {p.unidad || "unidad"} ($)<input className="inp" type="number" inputMode="decimal" aria-label={`Precio por valuar de ${p.articulo}`} value={f[p.ev]?.precio ?? ""} onChange={ev => pon(p.ev, { precio: ev.target.value })} /></label>
           {puede && <button className="btn btn-accent btn-sm" aria-label={`Valuar ${p.articulo}`} onClick={() => valua(p)}>Guardar precio</button>}
         </div>)}

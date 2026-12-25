@@ -1,7 +1,7 @@
 // La pantalla «RecorridoDron» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, preguntar } from "../avisar.js";
-import { unico, fechaDicha, periodoCorto, Alza } from "../calculos.js";
+import { unico, fechaDicha, periodoCorto, Alza, enPlural } from "../calculos.js";
 import { useState, useRef, useMemo } from "react";
 import { limitesDe, conPoligonos } from "../mapa.js";
 import { recorrido, parcelasSinVolar, compararVuelos, guardarObservacion, resumenDeParcela, TIPOS_OCURRENCIA } from "../dron.js";
@@ -146,7 +146,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
     // Lo que NO entró se dice por su nombre. Un renglón que se cae en silencio
     // es el mismo bug del estado de cuenta del banco.
     const fuera = nuevas.length - todos.reduce((s, v) => s + v.cuantas, 0);
-    avisar(`Se guardaron ${todos.length} vuelo(s).` + (fuera > 0 ? `\n\n${fuera} foto(s) NO se guardaron porque no se supo de qué parcela son. Vuelve a subirlas y elige la parcela.` : ""));
+    avisar(enPlural(`Se [guardó|guardaron] ${todos.length} vuelo(s).`) + (fuera > 0 ? enPlural(`\n\n${fuera} foto(s) NO se [guardó|guardaron] porque no se supo de qué parcela [es|son]. Vuelve a subirla(s) y elige la parcela.`) : ""));
     setNuevas([]);
     setTab("parcelas");
   };
@@ -216,7 +216,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
                     <div key={v.id} className="card" style={{ padding: 12 }}>
                       <div className="flex-b">
                         <div className="font-bold text-sm">{v.parcelaNombre}</div>
-                        <span className="badge">{v.cuantas} foto(s)</span>
+                        <span className="badge">{v.cuantas}{enPlural(" foto(s)", v.cuantas)}</span>
                       </div>
                       <div className="text-xs text-muted">{fechaDicha(v.fecha)}</div>
                       <div style={{ display: "flex", gap: 4, overflowX: "auto", marginTop: 8 }}>
@@ -280,7 +280,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
             <div className="text-sm">{resumen.dice}</div>
             {resumen.fotosSinFecha + resumen.fotosFechaIlegible + resumen.fotosFueraDeVuelos > 0 && (
               <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>
-                {resumen.fotosSinFecha + resumen.fotosFechaIlegible + resumen.fotosFueraDeVuelos} foto(s) de esta parcela no entraron a ningún vuelo.
+                {enPlural(`${resumen.fotosSinFecha + resumen.fotosFechaIlegible + resumen.fotosFueraDeVuelos} foto(s) de esta parcela no [entró|entraron] a ningún vuelo.`)}
               </div>
             )}
           </div>
@@ -290,7 +290,7 @@ function RecorridoDron({ data, add, upd, session, onClose }) {
             <div key={v.id} className="card" style={{ padding: 12 }}>
               <div className="flex-b">
                 <div className="font-bold text-sm">{fechaDicha(v.fecha)}</div>
-                <span className="badge">{v.cuantas} foto(s)</span>
+                <span className="badge">{v.cuantas}{enPlural(" foto(s)", v.cuantas)}</span>
               </div>
               <div className="text-xs text-muted">{v.dice}</div>
               <div style={{ display: "flex", gap: 4, overflowX: "auto", marginTop: 8 }}>

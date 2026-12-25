@@ -13,7 +13,7 @@
 //  Coordenadas: siempre [latitud, longitud] en grados (WGS84), con 7 decimales.
 // ============================================================
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { delRancho } from "./calculos.js";
+import { delRancho, enPlural } from "./calculos.js";
 import { yaEsCosto } from "./resultado.js";
 import { estadoDeCompra } from "./compras.js";
 import { ajustesDeParcela } from "./movimientos.js";
@@ -156,7 +156,7 @@ export function leerGeoJSON(textoDelArchivo) {
   const feats = g?.type === "FeatureCollection" ? g.features || [] : g?.type === "Feature" ? [g] : g?.type ? [{ geometry: g, properties: {} }] : [];
   feats.forEach((f, i) => { const p = f.properties || {}; de(f.geometry, p.nombre || p.name || p.Name || p.NOMBRE || p.parcela || p.title || `Figura ${i + 1}`); });
   if (!figuras.length && !descartadas.length) return { ok: false, dice: otras ? "El archivo trae puntos o líneas, pero ningún polígono." : "El archivo no trae ninguna figura." };
-  return { ok: true, figuras, descartadas, avisos: [...avisos, ...(otras ? [`${otras} figura(s) del archivo son puntos o líneas: no son límites y no se leyeron.`] : [])] };
+  return { ok: true, figuras, descartadas, avisos: [...avisos, ...(otras ? [enPlural(`${otras} figura(s) del archivo [es punto o línea: no es límite y no se leyó|son puntos o líneas: no son límites y no se leyeron].`)] : [])] };
 }
 // KML (Google Earth): cada <Placemark> con <Polygon>. Se lee como texto, sin depender del navegador.
 export function leerKML(xml) {
@@ -175,7 +175,7 @@ export function leerKML(xml) {
     });
   });
   if (!figuras.length && !descartadas.length) return { ok: false, dice: otras ? "El archivo trae marcas de lugar o rutas, pero ningún polígono." : "El archivo no trae ninguna figura." };
-  return { ok: true, figuras, descartadas, avisos: [...avisos, ...(otras ? [`${otras} marca(s) del archivo son puntos o rutas: no son límites y no se leyeron.`] : [])] };
+  return { ok: true, figuras, descartadas, avisos: [...avisos, ...(otras ? [enPlural(`${otras} marca(s) del archivo [es punto o ruta: no es límite y no se leyó|son puntos o rutas: no son límites y no se leyeron].`)] : [])] };
 }
 export function leerArchivoGeografico(nombre, contenido) {
   const n = String(nombre || "").toLowerCase();

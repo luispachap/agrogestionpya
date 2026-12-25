@@ -13,7 +13,7 @@
 //   · revisarConteoInicial / revisarSaldoInicial — el inventario y los saldos
 //     de arranque no se copian ni se inventan: se cuentan y se documentan.
 // ════════════════════════════════════════════════════════════════════════
-import { aCentavos } from "./calculos.js";
+import { aCentavos, enPlural } from "./calculos.js";
 
 // Lo único que puede venir de antes, y qué columnas de cada uno.
 // Lo que no está aquí NO se copia (PIN, existencias, costos, saldos, fotos).
@@ -121,7 +121,7 @@ export function revisarConteoInicial({ fecha, ubicacion, responsable, renglones 
   const filas = (renglones || []).filter(r => r && r.insumoId);
   if (filas.length === 0) falta.push("al menos un artículo contado");
   const malos = filas.filter(r => r.contado === "" || r.contado == null || !(Number(r.contado) >= 0));
-  if (malos.length) falta.push(`${malos.length} artículo(s) sin cantidad contada (cero se escribe: 0)`);
+  if (malos.length) falta.push(enPlural(`${malos.length} artículo(s) sin cantidad contada (cero se escribe: 0)`));
   return { ok: falta.length === 0, falta, dice: falta.length ? `Falta: ${falta.join("; ")}.` : "" };
 }
 

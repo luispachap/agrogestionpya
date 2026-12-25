@@ -22,7 +22,7 @@ import { queFalta } from "./arranque.js";
 import { claseDeInsumo, DESTINOS_DE_INSUMO } from "./resultado.js";
 import { renglonesAplicables } from "./lectura.js";
 import { siembraNueva } from "./ciclos.js";
-import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias, EN_DESCANSO, mesEnPalabras } from "./calculos.js";
+import { fmt, estaCancelado, vivos, periodoEnPalabras, sumarDias, EN_DESCANSO, mesEnPalabras, enPlural } from "./calculos.js";
 import { proponerConciliacion } from "./banco.js";
 import { semanasPorPagar, pagarASocio, T_SUELDO_SOCIO } from "./cuentaSocios.js";
 import { gastoDeMaquina } from "./equipos.js";
@@ -117,7 +117,7 @@ export function preguntasDe(data = {}, { rol, hoy } = {}) {
     const rs = e.origenLectura ? renglonesAplicables(lecturaDe.get(e.origenLectura)).sirven : [];
     por.destino.push({ id: `destino:${e.id}`, clase: "destino", sobre: { sec: "egresos", id: e.id, nombre: e.concepto || "Compra" }, forma: "destino",
       texto: `${e.concepto || "Una compra"} por ${fmt(e.monto)}${diaEnPalabras(e.fecha, hoy) ? `, del ${diaEnPalabras(e.fecha, hoy)}` : ""}: ¿qué pasó con eso?`,
-      detalle: rs.slice(0, 4).map(r => `${r.cantidad} ${r.unidad || ""} ${r.concepto}`.replace(/\s+/g, " ").trim()).concat(rs.length > 4 ? [`…y ${rs.length - 4} renglón(es) más`] : []),
+      detalle: rs.slice(0, 4).map(r => `${r.cantidad} ${r.unidad || ""} ${r.concepto}`.replace(/\s+/g, " ").trim()).concat(rs.length > 4 ? [enPlural(`…y ${rs.length - 4} renglón(es) más`)] : []),
       // Si hay máquinas dadas de alta, también pudo ser una refacción o un aceite para una de ellas (Luis y Migue, 23 dic).
       opciones: [...Object.entries(DESTINOS_DE_INSUMO).slice(0, 2), ...(maquinas.length ? [["maquina", "Fue para una máquina o vehículo"]] : []), ...Object.entries(DESTINOS_DE_INSUMO).slice(2)].map(([v, l]) => ({ v, l })),
       maquinas: maquinas.map(m => ({ id: m.id, nombre: m.nombre })),
@@ -241,7 +241,7 @@ export function contestar(pregunta, respuesta = {}, { data = {}, quien, hoy, aho
     if ((re ?? 0) > 365 || (ca ?? 0) > 365) return no("Más de un año no puede ser: revisa el número.");
     const cambio = { ...(re !== null && reg.reentradaDias == null ? { reentradaDias: re } : {}), ...(ca !== null && reg.carenciaDias == null ? { carenciaDias: ca } : {}) };
     if (!Object.keys(cambio).length) return no(`La etiqueta de ${reg.nombre} ya estaba capturada.`);
-    const partes = [cambio.reentradaDias != null && `reentrada ${cambio.reentradaDias} día(s)`, cambio.carenciaDias != null && `carencia al corte ${cambio.carenciaDias} día(s)`].filter(Boolean);
+    const partes = [cambio.reentradaDias != null && enPlural(`reentrada ${cambio.reentradaDias} día(s)`), cambio.carenciaDias != null && enPlural(`carencia al corte ${cambio.carenciaDias} día(s)`)].filter(Boolean);
     return { ok: true, escribir: [{ accion: "upd", sec: "inventario", registro: { ...reg, ...cambio } }], dice: `Anotado de ${reg.nombre}: ${partes.join(" y ")}.` };
   }
 

@@ -1,7 +1,7 @@
 // La pantalla «Consignaciones» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico, fechaDicha } from "../calculos.js";
+import { unico, fechaDicha, enPlural } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, fmtN, saldoCredito, sumarDinero, vivos } from "../calculos";
@@ -124,7 +124,7 @@ function Consignaciones({ data, add, upd, session, onClose }) {
             </div>
             {vivos(emb.liquidaciones).length > 0 && (
               <div className="text-xs mt-1" style={{ color: "var(--gold)" }}>
-                💵 Lleva cobrado {fmt(emb.montoCobrado || 0)} en {vivos(emb.liquidaciones).length} pago(s) parciales
+                💵 Lleva cobrado {fmt(emb.montoCobrado || 0)} en {enPlural(`${vivos(emb.liquidaciones).length} pago(s) [parcial|parciales]`)}
               </div>
             )}
             {liquidando === emb.id ? (

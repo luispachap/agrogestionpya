@@ -5,7 +5,7 @@ import { estaVigente, cambioPermitido, cancelarEvento } from "../eventos.js";
 import { ajusteVigente } from "../cuadrillas.js";
 import { registrarCuadrilla, registrarTraslado, integrantesConocidos, yaTieneTraslado, pagosDe, CRITERIOS_FLETE, capturasAnterioresDe } from "../eventuales.js";
 import { catalogoEn as catalogoDeActividades } from "../actividades.js";
-import { fmt, fmtN } from "../calculos";
+import { fmt, fmtN, enPlural } from "../calculos";
 import { today, AvisoReentrada, quienDe } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
@@ -103,7 +103,7 @@ function CuadrillasDelDia({ data, add, upd, session, onClose }) {
           {anteriores.length > 0 && (
             <div className="card" style={{ borderColor: "var(--gold)" }}>
               <div className="card-title" style={{ color: "var(--gold)" }}>Ese día ya está capturado por la pantalla anterior</div>
-              <div className="text-sm">{anteriores.length} registro(s) por {fmt(anteriores.reduce((t, a) => t + (Number(a.costoMO) || 0), 0))}. Si guardas éste, <b>el pago de ese día sale de aquí</b> y lo anterior deja de contar (no se borra). Nunca se suman los dos.</div>
+              <div className="text-sm">{anteriores.length}{enPlural(" registro(s) por ", anteriores.length)}{fmt(anteriores.reduce((t, a) => t + (Number(a.costoMO) || 0), 0))}. Si guardas éste, <b>el pago de ese día sale de aquí</b> y lo anterior deja de contar (no se borra). Nunca se suman los dos.</div>
             </div>
           )}
 
@@ -190,7 +190,7 @@ function CuadrillasDelDia({ data, add, upd, session, onClose }) {
           return (
             <div key={e.id} className="card" style={{ opacity: vive ? 1 : 0.55 }}>
               <div className="flex-b"><span className="card-title" style={{ marginBottom: 0, textDecoration: vive ? "none" : "line-through" }}>{e.datos.cuadrilla}</span><b>{fmt(pagos.reduce((s, p) => s + p.monto, 0))}</b></div>
-              <div className="text-sm" style={{ margin: "2px 0 8px" }}>{parcela(e.datos.parcelaId)} · {e.datos.actividad} · {e.datos.modalidad === "precio" ? e.datos.precio.personas : pagos.length} persona(s) · {e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? "precio por el trabajo" : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}`}{e.datos.hectareas ? ` · ${fmtN(e.datos.hectareas)} ha` : ""}</div>
+              <div className="text-sm" style={{ margin: "2px 0 8px" }}>{parcela(e.datos.parcelaId)} · {e.datos.actividad} · {enPlural(`${e.datos.modalidad === "precio" ? e.datos.precio.personas : pagos.length} persona(s)`)} · {e.datos.modalidad === "dia" ? "pago por día" : e.datos.modalidad === "precio" ? "precio por el trabajo" : `destajo a ${fmt(e.datos.destajo.tarifa)} por ${e.datos.destajo.unidad}`}{e.datos.hectareas ? ` · ${fmtN(e.datos.hectareas)} ha` : ""}</div>
               {e.datos.nota && <div className="text-xs text-muted" style={{ marginBottom: 6 }}>"{e.datos.nota}"</div>}
               {pagos.map(p => <div key={p.persona} className="mo-act"><span>{p.persona}</span><span className="text-muted">{p.unidades != null ? `${fmtN(p.unidades)} ${e.datos.destajo.unidad}${p.parejo ? " (parejo)" : ""}` : ""}</span><b>{fmt(p.monto)}</b></div>)}
               <div className="text-xs text-muted" style={{ marginTop: 8 }}>

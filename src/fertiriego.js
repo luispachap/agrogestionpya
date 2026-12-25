@@ -45,7 +45,7 @@
 // ============================================================
 
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { sumarDinero, multiplicarDinero, fmt, fechaLocal } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, fmt, fechaLocal, enPlural } from "./calculos.js";
 
 // Los once, en el orden en que Fito los tiene.
 export const FERTILIZANTES = [
@@ -348,10 +348,10 @@ export function alcanzaParaLaAplicacion({ hoja, inventario }) {
       ? "Hay de todo lo que pide la hoja."
       : [
           faltantes.length > 0
-            ? `Faltan ${faltantes.length} producto(s)${costoTotal > 0 ? `, unos ${fmt(costoTotal)} para reponerlos` : ""}.`
+            ? enPlural(`Falta(n) ${faltantes.length} producto(s)${costoTotal > 0 ? `, unos ${fmt(costoTotal)} para [reponerlo|reponerlos]` : ""}.`)
             : null,
           sinSaber.length > 0
-            ? `De ${sinSaber.length} producto(s) no se sabe si hay, porque no están en el catálogo.`
+            ? enPlural(`De ${sinSaber.length} producto(s) no se sabe si hay, porque no están en el catálogo.`)
             : null,
           "La indicación se puede mandar igual: quien compra resuelve el faltante. Lo que importa es enterarse antes de que se pare la aplicación.",
         ].filter(Boolean).join(" "),

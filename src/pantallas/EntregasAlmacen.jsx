@@ -5,7 +5,7 @@ import { cambioPermitido, cancelarEvento } from "../eventos.js";
 import { ajusteVigente } from "../cuadrillas.js";
 import { entregar, cerrar as cerrarEntrega, seQueda, consumirDirecto, transferir, resolver as resolverAlmacen, estadoDelAlmacen, porCerrar, porRevisar, costoDeConsumos, textoDeArticulo, leerArticulo, CAUSAS_BAJA, NAVE as ALMACEN_PRINCIPAL } from "../movimientos.js";
 import { DE_FABRICA as ACTIVIDADES_DE_FABRICA } from "../actividades.js";
-import { fmt, fmtN, sumarDias, fechaDicha } from "../calculos";
+import { fmt, fmtN, sumarDias, fechaDicha, enPlural } from "../calculos";
 import { today, Foto, horaCorta, quienDe, LectorQR, DibujoQR, ReglasDelRancho, RecepcionDeCompras } from "../piezas.jsx";
 import { enUso } from "../facilidad.js";
 
@@ -123,7 +123,7 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
     <div key={l.id} className="card" style={NIVEL[l.nivel] && l.nivel !== "en_uso" ? { borderColor: NIVEL[l.nivel][1] } : undefined}>
       <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>{l.recibe.nombre}</span><b>{fmtN(l.saldo)} {l.unidad}</b></div>
       <div className="text-sm" style={{ margin: "2px 0 4px" }}>{l.articulo}{l.herramienta ? " · herramienta" : ""} · {l.herramienta ? "prestada" : decirDestino(l.destino)}</div>
-      <div className="text-xs text-muted">{l.dias === 0 ? `Desde hoy a las ${horaCorta(l.desde)}` : `Lo trae desde hace ${l.dias} día(s) (${fechaDicha(l.fecha)})`}{l.cantidad !== l.saldo ? ` · se le entregaron ${fmtN(l.cantidad)}` : ""} · lo entregó {l.entrego}{l.revisadoHoy ? " · revisado hoy" : ""}</div>
+      <div className="text-xs text-muted">{l.dias === 0 ? `Desde hoy a las ${horaCorta(l.desde)}` : enPlural(`Lo trae desde hace ${l.dias} día(s) (${fechaDicha(l.fecha)})`)}{l.cantidad !== l.saldo ? ` · se le entregaron ${fmtN(l.cantidad)}` : ""} · lo entregó {l.entrego}{l.revisadoHoy ? " · revisado hoy" : ""}</div>
       {NIVEL[l.nivel] && <div className="text-xs" style={{ color: NIVEL[l.nivel][1], marginTop: 4 }}>{l.nivel === "en_uso" ? `Sigue en uso: se vuelve a preguntar el ${fechaDicha(l.proxima)}` : NIVEL[l.nivel][0]}</div>}
       {l.usadoAct > 0 && <div className="text-xs text-muted" style={{ marginTop: 4 }}>Ya reportó en sus actividades {fmtN(l.usadoAct)} {l.unidad}: eso ya está contado, no hay que cerrarlo otra vez.</div>}
       <div className="jor-acc">
@@ -176,8 +176,8 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
 
         {tab === "cerrar" && <>
           {pendientes.pendientes.length === 0 && pendientes.yaRevisados.length === 0 && <div className="card"><div className="text-sm text-muted">Nadie trae nada del almacén. Todo lo entregado ya se cerró.</div></div>}
-          {pendientes.escalados.length > 0 && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 6 }}>{pendientes.escalados.length} entrega(s) pasaron el segundo plazo.</div>}
-          {pendientes.avisos.length > 0 && <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 10 }}>{pendientes.avisos.length} entrega(s) pasaron el primer plazo sin cerrarse.</div>}
+          {pendientes.escalados.length > 0 && <div className="text-sm" style={{ color: "var(--red)", marginBottom: 6 }}>{pendientes.escalados.length}{enPlural(" entrega(s) [pasó|pasaron] el segundo plazo.", pendientes.escalados.length)}</div>}
+          {pendientes.avisos.length > 0 && <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 10 }}>{pendientes.avisos.length}{enPlural(" entrega(s) [pasó|pasaron] el primer plazo sin cerrarse.", pendientes.avisos.length)}</div>}
           {pendientes.pendientes.map(l => tarjeta(l, false))}
           {pendientes.yaRevisados.length > 0 && <div className="form-label" style={{ margin: "14px 0 8px" }}>Ya revisado: siguen con ellos</div>}
           {pendientes.yaRevisados.map(l => tarjeta(l, true))}
@@ -185,10 +185,10 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
             <div className="card">
               <div className="flex-b"><span className="card-title" style={{ marginBottom: 0 }}>Lo que se usó hoy</span><b>{fmt(consumosHoy.total)}</b></div>
               {consumosHoy.consumos.map(c => <div key={c.ev} className="mo-act"><span>{fmtN(c.cantidad)} {c.unidad} de {c.articulo}<div className="text-xs text-muted">{decirDestino(c.destino)} · {c.quien}</div></span><span /><b>{c.costo != null ? fmt(c.costo) : "sin costo"}</b></div>)}
-              {consumosHoy.sinCosto.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{consumosHoy.sinCosto.length} consumo(s) de artículos sin costo capturado: no cargaron nada. Un costo que falta no es un cero.</div>}
+              {consumosHoy.sinCosto.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{consumosHoy.sinCosto.length}{enPlural(" consumo(s) de artículos sin costo capturado: no [cargó|cargaron] nada. Un costo que falta no es un cero.", consumosHoy.sinCosto.length)}</div>}
             </div>
           )}
-          {revisar.pendientes.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{revisar.pendientes.length} asunto(s) del almacén esperan revisión. <button className="acc-link" onClick={() => setTab("revisar")}>Verlos</button></div></div>}
+          {revisar.pendientes.length > 0 && <div className="card" style={{ borderColor: "var(--gold)" }}><div className="text-sm">{revisar.pendientes.length}{enPlural(" asunto(s) del almacén espera(n) revisión. ", revisar.pendientes.length)}<button className="acc-link" onClick={() => setTab("revisar")}>Verlos</button></div></div>}
         </>}
 
         {tab === "directo" && articulos.length > 0 && (
@@ -255,9 +255,9 @@ function EntregasAlmacen({ data, add, upd, session, onNav, onClose }) {
           {(revisar.relojes.length > 0 || revisar.conteosSinHora.length > 0) && (
             <div className="card">
               <div className="card-title">La hora de los teléfonos</div>
-              {revisar.relojes.length > 0 && <div className="text-sm" style={{ marginBottom: 6 }}>{revisar.relojes.length} movimiento(s) se capturaron en un teléfono con la hora mal puesta. Se acomodaron con la hora del servidor, no con la del teléfono.</div>}
+              {revisar.relojes.length > 0 && <div className="text-sm" style={{ marginBottom: 6 }}>{revisar.relojes.length}{enPlural(" movimiento(s) se [capturó|capturaron] en un teléfono con la hora mal puesta. Se [acomodó|acomodaron] con la hora del servidor, no con la del teléfono.", revisar.relojes.length)}</div>}
               {revisar.relojes.slice(-8).map(x => <div key={x.ev} className="text-xs text-muted" style={{ marginBottom: 4 }}>{fechaDicha(x.fecha)} · {x.quien}{x.articulo ? ` · ${x.articulo}` : ""}: su teléfono iba {x.nota} {x.minutos >= 120 ? `${Math.round(x.minutos / 60)} horas` : `${x.minutos} minutos`}.</div>)}
-              {revisar.conteosSinHora.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{revisar.conteosSinHora.length} conteo(s) todavía no tienen la hora comprobada: se hicieron sin señal en un teléfono que no había cotejado su hora. Se confirma solo cuando ese teléfono tenga señal.</div>}
+              {revisar.conteosSinHora.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{revisar.conteosSinHora.length}{enPlural(" conteo(s) todavía no tiene(n) la hora comprobada: se [hizo|hicieron] sin señal en un teléfono que no había cotejado su hora. Se confirma(n) solo(s) cuando ese teléfono tenga señal.", revisar.conteosSinHora.length)}</div>}
             </div>
           )}
           {revisar.empalmes.length > 0 && <div className="card"><div className="card-title">Capturado dos veces, contado una</div>{revisar.empalmes.slice(-10).map((x, k) => <div key={k} className="text-xs text-muted" style={{ marginBottom: 4 }}>{fechaDicha(x.fecha)} · {fmtN(x.cantidad)} {x.unidad} de {x.articulo}: {x.quien} lo reportó en su actividad y también se cerró en su entrega.</div>)}</div>}

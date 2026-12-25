@@ -21,7 +21,7 @@
 //      una persona lo aceptó tal cual, lo corrigió o lo descartó.
 // ════════════════════════════════════════════════════════════════════════
 import { aNumero, aFecha, normalizar } from "./lectura.js";
-import { sumarDinero, periodoCorto, fmt } from "./calculos.js";
+import { sumarDinero, periodoCorto, fmt, enPlural } from "./calculos.js";
 import { T_DOC, bandejaDe, proponer } from "./importacion.js";
 import { vigentes } from "./eventos.js";
 import { listaDeLectura } from "./listaNomina.js";
@@ -119,7 +119,7 @@ export function revisarLectura(lectura, { cortada = false } = {}) {
   } else {
     if (r.length === 0) motivos.push("No trae ningún renglón.");
     const sinImporte = ["nomina", "gastos"].includes(l.clase) ? r.filter(x => !(aNumero(x.importe) > 0)).length : 0;
-    if (sinImporte) motivos.push(`${sinImporte} renglón(es) sin importe legible: no se proponen.`);
+    if (sinImporte) motivos.push(enPlural(`${sinImporte} renglón(es) sin importe legible: no se propone(n).`));
     if (total > 0 && r.length) { const suma = sumarDinero(r.map(x => aNumero(x.importe) || 0)); if (Math.abs(suma - total) > 0.05) motivos.push(`Los renglones suman ${fmt(suma)} y el total del documento dice ${fmt(total)}.`); }
   }
   return { confiable: motivos.length === 0, sirve: true, motivos: [...new Set(motivos)].slice(0, 12) };
@@ -153,7 +153,7 @@ export function estadoDelPresupuesto(p) {
   if (!p || p.tope == null) return { seSabe: false, dice: "No se pudo consultar el presupuesto de IA. Sin saberlo, no se manda nada a leer." };
   const usado = (Number(p.gastado) || 0) + (Number(p.apartado) || 0), queda = Math.max(0, Number(p.tope) - usado);
   return { seSabe: true, tope: Number(p.tope), gastado: Number(p.gastado) || 0, queda, agotado: queda <= 0, lecturas: Number(p.lecturas) || 0,
-    dice: `Autorizado ${enDolares(p.tope)} · gastado ${enDolares(p.gastado)} en ${p.lecturas || 0} lectura(s) · queda ${enDolares(queda)}` };
+    dice: enPlural(`Autorizado ${enDolares(p.tope)} · gastado ${enDolares(p.gastado)} en ${p.lecturas || 0} lectura(s) · queda ${enDolares(queda)}`) };
 }
 
 /* ════════════ 6 · DE LA RESPUESTA DEL SERVIDOR AL RESULTADO DE SIEMPRE ════════════ */

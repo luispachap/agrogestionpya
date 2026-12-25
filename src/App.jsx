@@ -1,5 +1,5 @@
 import { avisar, preguntar, pedirTexto } from "./avisar.js";
-import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado } from "./calculos.js";
+import { unico, conAutor, conNacimiento, conservarNacimiento, esIdentificadorOcupado, enPlural } from "./calculos.js";
 import { porExplicar } from "./porExplicar.js";
 import { useState, useEffect, useCallback, useRef, useMemo, useLayoutEffect } from "react";
 // Una operación, múltiples consecuencias: el evento se captura una vez.
@@ -534,7 +534,7 @@ function AppInner() {
           }
           // "posponer": hay registros sin subir. No se borra nada; la orden se
           // aplicará sola en la siguiente sincronización, cuando ya hayan subido.
-          if (plan.accion === "posponer") console.warn(`Recarga pospuesta: ${plan.sinSubir} registro(s) sin subir.`);
+          if (plan.accion === "posponer") console.warn(enPlural(`Recarga pospuesta: ${plan.sinSubir} registro(s) sin subir.`));
         } catch { /* si falla la señal, seguir normal */ }
 
         // Merge POR REGISTRO (no por tabla) para resolver conflictos entre dispositivos.
@@ -1307,7 +1307,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
         })()}
         {sinSubir.noSuben > 0 && (
           <div className="sync-bar" style={{ background: "rgba(232,168,56,.16)", color: "var(--gold)", fontWeight: 600 }}>
-            <span><Ic e="⚠️" /></span><span>{sinSubir.noSuben} foto(s) pesan demasiado para subir. Siguen guardadas en este teléfono; hay que volver a tomarlas.</span>
+            <span><Ic e="⚠️" /></span><span>{sinSubir.noSuben}{enPlural(" foto(s) pesa(n) demasiado para subir. [Sigue guardada|Siguen guardadas] en este teléfono; hay que volver a tomarla(s).", sinSubir.noSuben)}</span>
           </div>
         )}
         {!online && (
@@ -1317,13 +1317,13 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
           </div>
         )}
         {online && pending.length > 0 && (
-          <div className="sync-bar"><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /><span>{reintentando ? `${pending.length} registro(s) por subir. No hubo respuesta; se reintenta solo cada medio minuto. Siguen guardados aquí.` : `Sincronizando ${pending.length} registro(s)...`}</span></div>
+          <div className="sync-bar"><span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /><span>{reintentando ? enPlural(`${pending.length} registro(s) por subir. No hubo respuesta; se reintenta solo cada medio minuto. Siguen guardados aquí.`) : enPlural(`Sincronizando ${pending.length} registro(s)...`)}</span></div>
         )}
         {justSynced && <div className="online-bar"><span><Ic e="✅" /></span><span>Datos sincronizados correctamente</span></div>}
         {fallidas && fallidas.length > 0 && (
           <div className="sync-bar" style={{ background: "rgba(232,90,82,.12)", color: "var(--red)", cursor: "pointer" }}
-               onClick={async () => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { avisar(`${oc.length} registro(s) no subieron porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`); if (oc.length === fallidas.length) return; } if ((await preguntar(`Hay ${fallidas.length} registro(s) que no se pudieron subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`))) reintentarFallidas(); }}>
-            <span><Ic e="⚠️" /></span><span>{fallidas.length} registro(s) sin subir — toca para reintentar</span>
+               onClick={async () => { const oc = fallidas.filter(f => f.ocupado); if (oc.length) { avisar(enPlural(`${oc.length} registro(s) no [subió|subieron] porque en la nube ya existe OTRO registro con el mismo identificador (${oc.map(f => f.sec).join(", ")}). No se sobrescribió nada y lo tuyo sigue guardado en este teléfono: en la siguiente sincronización se le da un identificador nuevo y sube solo. Si el aviso sigue mañana, avisa al administrador.`)); if (oc.length === fallidas.length) return; } if ((await preguntar(enPlural(`Hay ${fallidas.length} registro(s) que no se [pudo|pudieron] subir a la nube (quizá faltó crear una tabla en Supabase, o hubo un problema de red). No se han perdido. ¿Reintentar ahora?`)))) reintentarFallidas(); }}>
+            <span><Ic e="⚠️" /></span><span>{fallidas.length}{enPlural(" registro(s) sin subir — toca para reintentar", fallidas.length)}</span>
           </div>
         )}
         {/* Lo que NO se pudo bajar de la nube. Se dice en pantalla porque si no,
@@ -1339,7 +1339,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
             <span><Ic e="⚠️" /></span>
             <span>{avisosLectura.fallas[0].tabla === "todo"
               ? "No se leyó la nube — estás viendo solo lo de este aparato"
-              : `${avisosLectura.fallas.length} tabla(s) no se pudieron leer — los totales están incompletos`}</span>
+              : enPlural(`${avisosLectura.fallas.length} tabla(s) no se [pudo|pudieron] leer — los totales están incompletos`)}</span>
           </div>
         )}
         {avisosLectura.fallas.length === 0 && avisosLectura.topes.length > 0 && (
@@ -1348,7 +1348,7 @@ El registro NO se borra: se queda tachado con tu nombre y el motivo, para que de
                  `Estas tablas traen sólo los registros más recientes, porque ya llegaron a su tope de lectura:\n\n${avisosLectura.topes.map(t => `• ${t.tabla} — se bajaron ${t.tope}${t.hay ? ` de ${t.hay}` : ""}`).join("\n")}\n\nHay más historial en la nube que no está en este aparato. Los reportes que abarquen fechas viejas no lo incluyen.`
                )}>
             <span><Ic e="⚠️" /></span>
-            <span>{avisosLectura.topes.length} tabla(s) llegaron al tope — hay historial que no se bajó</span>
+            <span>{avisosLectura.topes.length}{enPlural(" tabla(s) [llegó|llegaron] al tope — hay historial que no se bajó", avisosLectura.topes.length)}</span>
           </div>
         )}
         {/* En el teléfono las pestañas de la familia viven FUERA de `.screen`: así sí se quedan pegadas bajo la barra. */}

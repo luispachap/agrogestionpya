@@ -4,7 +4,7 @@ import { avisar, preguntar, pedirTexto } from "../avisar.js";
 import { useState, useRef, useEffect } from "react";
 import { leerPdf } from "../pdf.js";
 import { Ic } from "../icons.jsx";
-import { fmt, diaCorto, fechaDicha } from "../calculos";
+import { fmt, diaCorto, fechaDicha, enPlural } from "../calculos";
 import { leerPapel, aprenderDeLaConfirmacion, CAMPOS_ESPERADOS, EXPLICA_FUENTE } from "../lectorPapeles";
 import { tasaSobrevivencia, proponerAplicacion, yaSeAplico, renglonesAplicables, emparejarConInventario, costoUnitarioDe, costosDelPapel, aNumero, costoPromedio, papelesParecidos, avisoDeParecidos, loQueFalta, sigueAplicado, sePuedeRevisarOtraVez, revisionNueva } from "../lectura.js";
 import { lecturaYaHecha, sha256Hex, partirDataUrl } from "../archivos.js";
@@ -404,7 +404,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
     if (todo && eg && !eg.destinoInsumo) upd("egresos", { ...eg, destinoInsumo: "inventario", clasificadoPor: session.nombre, clasificadoEn: new Date().toISOString(), clasificadoAl: "cargar al almacén desde el buzón de papeles" });
     const cola = avisos.length ? `\n\nOjo:\n${avisos.join("\n")}` : "";
     const parte = !todo && cargados > 0 ? "\n\nNo todo lo del papel entró al almacén: el gasto queda «por clasificar» en Finanzas → Resultados, para decir qué fue lo demás." : "";
-    avisar(`Listo: ${cargados} renglón(es) entraron al almacén.${cola}${parte}`);
+    avisar(enPlural(`Listo: ${cargados} renglón(es) [entró|entraron] al almacén.${cola}${parte}`));
     setAlAlmacen(null); if (cargados > 0) setParaMaquina(null);
   };
 
@@ -638,7 +638,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
             <div className="text-xs text-muted" style={{ marginBottom: 8 }}>Si lo que traen llegó a la bodega, dale entrada para que el almacén lo tenga en existencia y con su precio. Si no entró al almacén, se dice en Finanzas → Resultados.</div>
             {porEntrar.map(l => { const e = egresoDe(l); return (
               <div key={l.id} className="list-item">
-                <div className="li-body"><div className="li-title">{l.campos?.emisor || e?.proveedor || "Papel"}</div><div className="li-sub">{fechaDicha(e?.fecha)} · {fmt(e?.monto)} · {renglonesAplicables(l).sirven.length} renglón(es)</div></div>
+                <div className="li-body"><div className="li-title">{l.campos?.emisor || e?.proveedor || "Papel"}</div><div className="li-sub">{fechaDicha(e?.fecha)} · {fmt(e?.monto)} · {renglonesAplicables(l).sirven.length}{enPlural(" renglón(es)", renglonesAplicables(l).sirven.length)}</div></div>
                 <button className="btn btn-outline btn-sm" style={{ width: "auto" }} aria-label={`Dar entrada al almacén: ${l.campos?.emisor || "papel"}`} onClick={() => abrirAlmacenDe(l)}>Dar entrada</button>
               </div>); })}
           </div>}
@@ -676,7 +676,7 @@ function BuzonPapeles({ data, add, upd, setInv, session, onClose, almacenDe = nu
             {medida.tasa === null ? (
               <div className="text-sm text-muted">
                 Todavía no hay ninguna lectura revisada, así que no se puede decir qué tan bien lee.
-                {medida.propuestas > 0 && ` Hay ${medida.propuestas} papel(es) esperando revisión.`}
+                {medida.propuestas > 0 && enPlural(` Hay ${medida.propuestas} papel(es) esperando revisión.`)}
               </div>
             ) : (
               <>

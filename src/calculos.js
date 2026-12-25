@@ -84,6 +84,25 @@ export const fmt = (n) => {
 export const fmtN = (n) => new Intl.NumberFormat("es-MX").format(n || 0);
 // Cuántos hay, en palabras: «1 día», «1,514 pagos». (Las pantallas decían «3342 movimiento(s)» y «1 días».)
 export const cuantos = (n, uno, varios) => `${fmtN(n)} ${Number(n) === 1 ? uno : varios}`;
+// UNA FRASE CON SUS DOS FORMAS: «${n} renglón(es) distinto(s)», «no se ha(n) contado», «no se [pudo|pudieron] leer». Se dice
+// la que va con el número que lleva antes; si no lleva, con el que sigue («Se [leyó|leyeron] 1 mensaje(s)»); o con `n` si está en
+// otra parte de la pantalla. No son la cuenta: el
+// dinero, ni lo que va entre paréntesis o entre comillas («1 bono (Cosecha 2026)» es uno, no dos mil veintiséis). Lo
+// escrito con sus dos formas nunca llega así a la pantalla: lo vigila `src/plurales.test.js`.
+const SIN_ACENTO = { á: "a", é: "e", í: "i", ó: "o", ú: "u" };
+const DOS_FORMAS = /(\$\s?)?(\d[\d,]*(?:\.\d+)?)|([A-Za-zÁÉÍÓÚÑÜáéíóúñü]+)\((s|es|n)\)|\[([^[\]|{}<>]+)\|([^[\]|{}<>]+)\]|([(«])|([)»])/g;
+export function enPlural(texto, n = null) {
+  const t = String(texto ?? ""), deAfuera = []; let c = n == null ? null : Number(n);
+  const elQueSigue = (desde) => { for (const m of t.slice(desde).matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)/g)) if (!m[1]) return Number(m[2].replace(/,/g, "")); return null; };
+  return t.replace(DOS_FORMAS, (todo, pesos, num, palabra, fin, uno, varios, abre, cierra, donde) => {
+    if (num !== undefined) { if (!pesos) c = Number(num.replace(/,/g, "")); return todo; }
+    if (abre) { deAfuera.push(c); return todo; }
+    if (cierra) { if (deAfuera.length) c = deAfuera.pop(); return todo; }
+    const esUno = (c ?? elQueSigue(donde)) === 1;
+    if (uno !== undefined) return esUno ? uno : varios;
+    return esUno ? palabra : `${fin === "es" ? palabra.replace(/([áéíóú])([ns])$/, (_, v, k) => SIN_ACENTO[v] + k) : palabra}${fin}`;
+  });
+}
 
 /* ════════════ CANTIDAD CON LETRA ════════════ */
 

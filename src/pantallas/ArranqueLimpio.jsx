@@ -8,7 +8,7 @@ import { supabase, supabaseListo } from "../supabase";
 import { revisarAlta, pinesOcupados } from "../acceso.js";
 import { permisosDeTodos, cambiarPermiso } from "../dataApi";
 import { Ic } from "../icons.jsx";
-import { fmt, fechaDicha } from "../calculos";
+import { fmt, fechaDicha, enPlural } from "../calculos";
 import { enUso } from "../facilidad.js";
 import { revisarConteoInicial, revisarSaldoInicial, queFalta, proponerPines } from "../arranque.js";
 import { today, quienDe, LoQueFaltaDeLasParcelas } from "../piezas.jsx";
@@ -151,7 +151,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
     const renglones = articulos.filter(a => contados[a.id] !== undefined && contados[a.id] !== "").map(a => ({ insumoId: a.id, contado: contados[a.id] }));
     const rev = revisarConteoInicial({ ...conteo, renglones });
     if (!rev.ok) { setMsg({ tipo: "err", txt: rev.dice }); return; }
-    if (!(await preguntar(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${fechaDicha(conteo.fecha)}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`))) return;
+    if (!(await preguntar(enPlural(`Se va a registrar el conteo físico de ${renglones.length} artículo(s) en "${conteo.ubicacion}", contado por ${conteo.responsable} el ${fechaDicha(conteo.fecha)}.\n\nLa existencia de cada uno quedará en lo contado. ¿Lo registro?`)))) return;
     for (const r of renglones) {
       const a = articulos.find(x => x.id === r.insumoId);
       const contado = Number(r.contado), antes = Number(a.existencia) || 0, delta = Math.round((contado - antes) * 1000) / 1000;
@@ -165,7 +165,7 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
         fecha: conteo.fecha, ubicacion: conteo.ubicacion.trim(), contadoPor: conteo.responsable.trim(), registradoPor: quien,
       });
     }
-    setContados({}); setMsg({ tipo: "ok", txt: `Conteo registrado: ${renglones.length} artículo(s).` });
+    setContados({}); setMsg({ tipo: "ok", txt: enPlural(`Conteo registrado: ${renglones.length} artículo(s).`) });
   };
 
   /* ── Saldos iniciales ── */
@@ -197,9 +197,9 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
   /* ── Inicio de operaciones ── */
   const [inicio, setInicio] = useState({ fecha: today(), nota: "" });
   const faltantes = [
-    articulos.length === 0 ? "No hay artículos en el almacén." : articulos.filter(a => !yaContados.has(a.id)).length > 0 ? `${articulos.filter(a => !yaContados.has(a.id)).length} artículo(s) del almacén sin conteo inicial.` : null,
-    bolsas.length === 0 ? "No hay cuentas ni cajas dadas de alta." : bolsas.filter(b => !b.saldoInicial).length > 0 ? `${bolsas.filter(b => !b.saldoInicial).length} cuenta(s) o caja(s) sin saldo inicial.` : null,
-    bolsas.some(b => b.saldoInicial?.sinEvidencia) ? `${bolsas.filter(b => b.saldoInicial?.sinEvidencia).length} saldo(s) sin evidencia.` : null,
+    articulos.length === 0 ? "No hay artículos en el almacén." : articulos.filter(a => !yaContados.has(a.id)).length > 0 ? enPlural(`${articulos.filter(a => !yaContados.has(a.id)).length} artículo(s) del almacén sin conteo inicial.`) : null,
+    bolsas.length === 0 ? "No hay cuentas ni cajas dadas de alta." : bolsas.filter(b => !b.saldoInicial).length > 0 ? enPlural(`${bolsas.filter(b => !b.saldoInicial).length} cuenta(s) o caja(s) sin saldo inicial.`) : null,
+    bolsas.some(b => b.saldoInicial?.sinEvidencia) ? enPlural(`${bolsas.filter(b => b.saldoInicial?.sinEvidencia).length} saldo(s) sin evidencia.`) : null,
     (data.trabajadores || []).length === 0 ? "No hay trabajadores dados de alta." : null,
     (data.parcelas || []).length === 0 ? "No hay parcelas dadas de alta." : null,
   ].filter(Boolean);
@@ -265,8 +265,8 @@ function ArranqueLimpio({ data, add, upd, setInv, session, onClose, abrirEn = nu
             <div className="text-xs text-muted mb-3">La operación empieza limpia: nada se copió de las pruebas anteriores. Lo que hay aquí es lo que ustedes capturen de hoy en adelante.</div>
             {opFalla && <div className="text-sm" style={{ color: "var(--gold)", marginBottom: 8 }}>{opFalla}</div>}
             {paso(!!op?.espacio, "Base conectada y sellada", op?.espacio ? `Espacio ${op.espacio}` : "No se sabe todavía")}
-            {paso(perfiles.filter(p => p.rol === "superadmin").length >= 1 && perfiles.filter(p => ["superadmin", "admin"].includes(p.rol)).length >= 2, "Administración con cuenta propia", esSuper ? `${perfiles.filter(p => p.rol === "superadmin").length} de superadministración · ${perfiles.filter(p => p.rol === "admin").length} de administración del rancho · ${perfiles.length} cuenta(s) en total` : "Sólo lo ve un superadministrador")}
-            {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", `${enUso(data.parcelas).length} parcela(s) · ${enUso(data.trabajadores).filter(t => !t._porBaja).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`)}
+            {paso(perfiles.filter(p => p.rol === "superadmin").length >= 1 && perfiles.filter(p => ["superadmin", "admin"].includes(p.rol)).length >= 2, "Administración con cuenta propia", esSuper ? enPlural(`${perfiles.filter(p => p.rol === "superadmin").length} de superadministración · ${perfiles.filter(p => p.rol === "admin").length} de administración del rancho · ${perfiles.length} cuenta(s) en total`) : "Sólo lo ve un superadministrador")}
+            {paso((data.trabajadores || []).length > 0 && (data.parcelas || []).length > 0, "Catálogos", enPlural(`${enUso(data.parcelas).length} parcela(s) · ${enUso(data.trabajadores).filter(t => !t._porBaja).length} trabajador(es) · ${articulos.length} artículo(s) de almacén`))}
             {paso(articulos.length > 0 && articulos.every(a => yaContados.has(a.id)), "Inventario inicial por conteo físico", articulos.length ? `${articulos.filter(a => yaContados.has(a.id)).length} de ${articulos.length} artículos contados` : "Primero hay que dar de alta los artículos")}
             {paso(bolsas.length > 0 && bolsas.every(b => b.saldoInicial), "Saldos iniciales", bolsas.length ? `${bolsas.filter(b => b.saldoInicial).length} de ${bolsas.length} cuentas o cajas` : "Primero hay que dar de alta las cuentas en Socios y bolsas")}
             {paso(!!op?.inicio_operaciones, "Fecha oficial de inicio", op?.inicio_operaciones ? `Desde el ${fechaDicha(op.inicio_operaciones)}${op.nota ? ` — ${op.nota}` : ""}` : "Sin declarar")}

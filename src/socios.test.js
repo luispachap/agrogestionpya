@@ -259,7 +259,7 @@ test("el_gasto_sin_factura_se_registra_como_tal_y_se_dice_cuanto_es", () => {
   });
   assert.equal(r.sinComprobante.length, 1);
   assert.equal(r.montoSinComprobante, 200000);
-  assert.ok(r.dice.includes("no son deducibles") || r.dice.includes("No son deducibles"));
+  assert.match(r.dice, /1 gasto del rancho por .* no tiene comprobante fiscal\. No es deducible/);
   assert.ok(r.dice.includes("cambia decisiones"));
 });
 

@@ -267,7 +267,7 @@ test("un_vale_sin_fecha_tampoco_se_cae_en_silencio", () => {
     insumoId: "d1", hoy: HOY,
   });
   assert.equal(r.renglones.sinFecha, 1);
-  assert.ok(r.porque.includes("no traen fecha"));
+  assert.ok(r.porque.includes("no trae fecha"));
 });
 
 test("sin_decir_de_que_insumo_no_se_contesta_con_la_bodega_entera", () => {
@@ -388,7 +388,7 @@ test("YA_se_paso_la_fecha_de_pedirlo_se_dice_sin_rodeos", () => {
   const p = aTiempoDePedir({ insumo: { ...DIESEL, existencia: 20 }, ritmo, hoy: HOY });
   assert.equal(p.yaEsTarde, true);
   assert.ok(p.dice.startsWith("YA se pasó la fecha de pedir"));
-  assert.ok(p.dice.includes("días sin producto") || p.dice.includes("día(s) sin producto"));
+  assert.ok(p.dice.includes("días sin producto") || p.dice.includes("día sin producto"));
 });
 
 test("sin_dias_de_entrega_capturados_el_supuesto_se_dice_en_voz_alta", () => {
@@ -443,7 +443,7 @@ test("ordena_por_urgencia_lo_que_ya_va_tarde_hasta_arriba", () => {
   assert.equal(r.filas[0], diesel);                       // lo tarde, hasta arriba
   assert.ok(r.filas.indexOf(urea) < r.filas.indexOf(micro));
   assert.deepEqual([...new Set(r.filas.map(f => f.estado))].filter(e => !ESTADOS.includes(e)), []);
-  assert.ok(r.dice.startsWith("1 insumo(s) YA se pasaron de la fecha de pedirlos: Diésel."));
+  assert.ok(r.dice.startsWith("1 insumo YA se pasó de la fecha de pedirlo: Diésel."));
 });
 
 test("el_que_aguanta_mas_va_hasta_abajo_de_los_que_se_acaban", () => {

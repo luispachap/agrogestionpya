@@ -15,7 +15,7 @@ test("el_avance_de_miguel_se_entiende_como_un_avance_con_su_gente_y_su_pendiente
   assert.equal(plan.propuestas.length, 1, "la segunda frase va con el avance: no es otra cosa");
   const p = plan.propuestas[0];
   assert.deepEqual([p.tipo, p.naturaleza, p.datos.actividad, p.datos.cantidad.valor, p.datos.unidad, p.datos.parcelaId, p.datos.personasN, p.lista, p.permiso.puede], ["avance", "hecho", "deshierbe", 2, "regulador", "sf4", 7, true, true]);
-  assert.match(p.datos.pendiente.texto, /mañana tenemos que terminar lo que falta/); assert.equal(decirPropuesta(p), "2 reguladores de deshierbe en San Felipe 4 · 7 persona(s) · quedó pendiente");
+  assert.match(p.datos.pendiente.texto, /mañana tenemos que terminar lo que falta/); assert.equal(decirPropuesta(p), "2 reguladores de deshierbe en San Felipe 4 · 7 personas · quedó pendiente");
   const r = ejecutar(p, { mensaje, quien: capataz, parcelas, ...sello() });
   assert.equal(r.ok, true); assert.deepEqual(r.escrituras.map(e => [e.coleccion, e.registro.tipo]), [["eventos", T_AVANCE]], "UNA escritura: el avance. Ni actividades de siete personas, ni rayas, ni costo");
   const d = r.escrituras[0].registro.datos;
@@ -86,13 +86,13 @@ test("con_lo_que_quedo_pendiente_se_sugiere_continuar_y_solo_se_estima_gente_si_
   const av = (dia, cantidad, personas, pendiente = null) => ev.push(registrarAvance({ parcelaId: "sf4", parcelas, actividad: "Deshierbe", cantidad, unidad: "reguladores", personas, pendiente, quien: q, cuando: `${dia}T20:00:00.000Z`, fecha: dia, azar: ev.length / 100 }).evento);
   av("2026-11-20", 2, 7, { texto: "mañana terminar lo que falta" });
   let s = sugerenciasDeContinuidad(ev, "2026-11-21", parcelas);
-  assert.equal(s.length, 1); assert.match(s[0].dice, /El 20 nov 2026 trabajaron 7 persona\(s\) en deshierbe en San Felipe 4: avanzaron 2 reguladores y quedó pendiente \(«mañana terminar lo que falta»\)\. Conviene considerar gente para continuar\./);
+  assert.equal(s.length, 1); assert.match(s[0].dice, /El 20 nov 2026 trabajaron 7 personas en deshierbe en San Felipe 4: avanzaron 2 reguladores y quedó pendiente \(«mañana terminar lo que falta»\)\. Conviene considerar gente para continuar\./);
   assert.equal(s[0].estimacion, null); assert.match(s[0].sinEstimar, /No se dijo cuánto quedó pendiente/); assert.equal(s[0].seBasaEn.length, 1);
   ev.length = 0; av("2026-11-18", 2, 8); av("2026-11-19", 1, 4); av("2026-11-20", 2, 7, { texto: "quedaron dos", cantidad: 2, unidad: "reguladores" });
   s = sugerenciasDeContinuidad(ev, "2026-11-21", parcelas);
-  assert.deepEqual([s[0].estimacion.personas, s[0].estimacion.registros, s[0].estimacion.ritmo], [8, 3, 0.25]); assert.match(s[0].estimacion.dice, /alrededor de 8 persona\(s\).*Es una cuenta gruesa: las unidades no son todas iguales/); assert.equal(s[0].seBasaEn.length, 3);
+  assert.deepEqual([s[0].estimacion.personas, s[0].estimacion.registros, s[0].estimacion.ritmo], [8, 3, 0.25]); assert.match(s[0].estimacion.dice, /alrededor de 8 personas.*Es una cuenta gruesa: las unidades no son todas iguales/); assert.equal(s[0].seBasaEn.length, 3);
   ev.pop(); av("2026-11-20", 2, 7, { texto: "quedaron dos", cantidad: 2, unidad: "reguladores" }); ev.splice(0, 1);
-  assert.match(sugerenciasDeContinuidad(ev, "2026-11-21", parcelas)[0].sinEstimar, /Sólo hay 2 registro\(s\).*hacen falta 3/);
+  assert.match(sugerenciasDeContinuidad(ev, "2026-11-21", parcelas)[0].sinEstimar, /Sólo hay 2 registros.*hacen falta 3/);
   av("2026-11-21", 2, 6); assert.equal(sugerenciasDeContinuidad(ev, "2026-11-22", parcelas).length, 0, "si después ya se trabajó y no quedó pendiente, no se sugiere");
   assert.equal(avancesDe(ev).every(a => a.monto === undefined && a.costo === undefined), true);
   assert.equal(registrarAvance({ parcelaId: "sf4", parcelas, actividad: "corte", cantidad: 300, unidad: "arpillas", quien: q, cuando: "2026-11-21T20:00:00.000Z", fecha: "2026-11-21" }).ok, false);

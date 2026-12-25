@@ -9,7 +9,7 @@ import { estadoDeSiembra } from "../siembras.js";
 import { ciclosQueFaltan } from "../acomodoRaya.js";
 import { salidasDe } from "../salidas.js";
 import { cuantos } from "../deQueSePregunta.js";
-import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha, periodoCorto } from "../calculos";
+import { fmtN, sumarDias, totalCosecha, usoDeSiembra, fechaDicha, periodoCorto, enPlural } from "../calculos";
 import { today, nombreSiembra, nombreDeSiembra, rangoSiembra, etapaActual, progresoSiembra, siembraEnFecha, EditorRegistro, ReportarAvanceModal } from "../piezas.jsx";
 
 /* ════════════ CALENDARIO DE CULTIVOS — ADMIN ════════════ */
@@ -168,7 +168,7 @@ function CalendarioCultivos({ data, add, upd, del, session, onClose }) {
                       <span className="text-xs text-muted">
                         {e.fuenteAvance === "manual"
                           ? `Reportado en campo${e.avManual?.fecha ? " · " + fechaDicha(e.avManual.fecha) : ""}`
-                          : e.nActs > 0 ? `${e.nActs} actividad(es)` : "Calculado por fecha"}
+                          : e.nActs > 0 ? enPlural(`${e.nActs} actividad(es)`) : "Calculado por fecha"}
                       </span>
                       {si.estado === "activa" && (
                         <button className="btn-ghost text-xs" style={{ color: "var(--accent)", fontWeight: 700 }}

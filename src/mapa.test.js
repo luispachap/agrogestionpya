@@ -69,7 +69,7 @@ test("un_kml_de_google_earth_y_un_geojson_dan_las_mismas_figuras", () => {
     -102.5,23,0 -102.499,23,0 -102.499,23.001,0 -102.5,23.001,0 -102.5,23,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>
     <Placemark><name>Pozo</name><Point><coordinates>-102.5,23,0</coordinates></Point></Placemark></Document></kml>`;
   const k = leerArchivoGeografico("ranchos.kml", kml);
-  assert.equal(k.ok, true); assert.deepEqual(k.figuras.map(f => [f.nombre, f.ha, f.anillo.length]), [["La Presa", 1.1354, 4]]); assert.match(k.avisos[0], /1 marca\(s\) del archivo son puntos o rutas/);
+  assert.equal(k.ok, true); assert.deepEqual(k.figuras.map(f => [f.nombre, f.ha, f.anillo.length]), [["La Presa", 1.1354, 4]]); assert.match(k.avisos[0], /1 marca del archivo es punto o ruta: no es límite y no se leyó/);
   const gj = { type: "FeatureCollection", features: [{ type: "Feature", properties: { name: "La Presa" }, geometry: { type: "Polygon", coordinates: [[[-102.5, 23], [-102.499, 23], [-102.499, 23.001], [-102.5, 23.001], [-102.5, 23]]] } }] };
   const g = leerArchivoGeografico("ranchos.geojson", JSON.stringify(gj));
   assert.deepEqual(g.figuras[0].anillo, k.figuras[0].anillo);

@@ -2,7 +2,7 @@
 // se abre sin señal.
 import { cultivoDeParcela } from "../ciclos.js";
 import { revisarHorometro, compararConsumo } from "../maquinaria.js";
-import { unico, fechaDicha, periodoCorto } from "../calculos.js";
+import { unico, fechaDicha, periodoCorto, enPlural } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { fmtN, distKm, fmt, sumarDinero, vivos, fechaCorta, diasConNombre } from "../calculos";
 import { trabajosDe } from "../porPersona.js";
@@ -523,7 +523,7 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
         <div className="card" style={{ background: "rgba(228,178,63,.08)", border: "1px solid rgba(228,178,63,.25)" }}>
           <div className="stat-label">Esta semana me corresponde</div>
           <div style={{ fontSize: 32, fontWeight: 800, fontFamily: "'Plus Jakarta Sans',sans-serif", color: "var(--accent)" }}>{fmt(semMia.corresponde)}</div>
-          <div className="text-sm text-muted mt-1">{semMia.trabajados} día(s) trabajado(s) · {periodoCorto(semMia.ini, semMia.fin)}</div>
+          <div className="text-sm text-muted mt-1">{semMia.trabajados}{enPlural(" día(s) trabajado(s) · ", semMia.trabajados)}{periodoCorto(semMia.ini, semMia.fin)}</div>
           <div className="flex-b text-sm mt-2" style={{ paddingTop: 8, borderTop: "1px solid var(--border)" }}><span className="text-muted">Ya me entregaron</span><span className="font-bold">{fmt(semMia.entregado)}</span></div>
           <div className="flex-b text-sm" style={{ marginTop: 4 }}><span className="text-muted">Falta por entregar</span><span className="font-bold">{fmt(Math.max(0, semMia.pendiente))}</span></div>
           <div className="text-xs text-muted" style={{ marginTop: 6 }}>Sale de lo registrado (checador, actividades y permisos pagados). Es la misma cuenta que ve quien paga; si algo no cuadra, díselo a tu encargado.</div>
@@ -534,7 +534,7 @@ export function TrabHistorial({ data, add, upd, session, onLogout }) {
           <div className="card" style={{ borderColor: pendientes.length > 0 ? "var(--accent)" : "var(--border)" }}>
             <div className="flex-b mb-2">
               <span className="card-title" style={{ marginBottom: 0 }}>Tareas asignadas</span>
-              {pendientes.length > 0 && <span className="badge badge-gold">{pendientes.length} pendiente(s)</span>}
+              {pendientes.length > 0 && <span className="badge badge-gold">{pendientes.length}{enPlural(" pendiente(s)", pendientes.length)}</span>}
             </div>
             {misTareas.map(t => {
               const p = data.parcelas.find(x => x.id === t.parcelaId);
@@ -892,7 +892,7 @@ export function CuadHistorial({ data, upd, session, onLogout }) {
           <div className="card" style={{ borderColor: pendientes.length > 0 ? "var(--accent)" : "var(--border)" }}>
             <div className="flex-b mb-2">
               <span className="card-title" style={{ marginBottom: 0 }}>Tareas asignadas</span>
-              {pendientes.length > 0 && <span className="badge badge-gold">{pendientes.length} pendiente(s)</span>}
+              {pendientes.length > 0 && <span className="badge badge-gold">{pendientes.length}{enPlural(" pendiente(s)", pendientes.length)}</span>}
             </div>
             {misTareas.map(t => {
               const p = data.parcelas.find(x => x.id === t.parcelaId);
@@ -1170,7 +1170,7 @@ export function ExternoHistorial({ data, session, onLogout }) {
         {pendientes > 0 && (
           <div className="alert alert-gold" style={{ marginBottom: 12 }}>
             <span className="alert-icon"><Ic e="🟡" /></span>
-            <div className="alert-body"><div className="alert-title">{pendientes} registro(s) pendiente(s) de aprobación</div><div className="alert-desc">El encargado o administrador debe aprobarlos para que cuenten en tu pago.</div></div>
+            <div className="alert-body"><div className="alert-title">{pendientes}{enPlural(" registro(s) pendiente(s) de aprobación", pendientes)}</div><div className="alert-desc">El encargado o administrador debe aprobarlos para que cuenten en tu pago.</div></div>
           </div>
         )}
         <div className="stats-row" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 16 }}>

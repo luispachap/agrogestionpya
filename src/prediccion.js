@@ -88,8 +88,7 @@
 // ============================================================
 
 import {
-  fechaLocal, sumarDias, diasEntre, sumarDinero, fmt, fmtN, vivos, fechaDicha, periodoCorto,
-} from "./calculos.js";
+  fechaLocal, sumarDias, diasEntre, sumarDinero, fmt, fmtN, vivos, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 import { costoDeSalida } from "./almacen.js";
 import { normalizar } from "./lectura.js";
 
@@ -230,9 +229,9 @@ export function ritmoDeConsumo({
   const hayCapturasIncompletas = descartadas > 0;
 
   const avisos = [];
-  if (cuenta.sinCantidad) avisos.push(`${cuenta.sinCantidad} renglón(es) de bodega de este insumo no traen cantidad capturada y no se pudieron contar: no son cero, son capturas a medias.`);
-  if (cuenta.sinFecha) avisos.push(`${cuenta.sinFecha} renglón(es) no traen fecha, así que no se sabe en qué tramo caen y quedaron fuera.`);
-  if (cuenta.futuras) avisos.push(`${cuenta.futuras} salida(s) traen fecha posterior a hoy y quedaron fuera del cálculo: revisa esas capturas.`);
+  if (cuenta.sinCantidad) avisos.push(enPlural(`${cuenta.sinCantidad} renglón(es) de bodega de este insumo no trae(n) cantidad capturada y no se [pudo|pudieron] contar: no [es cero, es una captura a medias|son cero, son capturas a medias].`));
+  if (cuenta.sinFecha) avisos.push(enPlural(`${cuenta.sinFecha} renglón(es) no trae(n) fecha, así que no se sabe en qué tramo cae(n) y [quedó|quedaron] fuera.`));
+  if (cuenta.futuras) avisos.push(enPlural(`${cuenta.futuras} salida(s) trae(n) fecha posterior a hoy y [quedó|quedaron] fuera del cálculo: revisa [esa captura|esas capturas].`));
   const notaAvisos = avisos.length ? ` ${avisos.join(" ")}` : "";
 
   const base = { ...vacio, renglones: cuenta, descartadas, hayCapturasIncompletas };
@@ -241,10 +240,10 @@ export function ritmoDeConsumo({
     // Que haya compras y ningún vale se dice con todas sus letras: es la
     // diferencia entre "no se gasta" y "nadie está capturando los vales".
     const notaEntradas = cuenta.entradas
-      ? ` Sí hay ${cuenta.entradas} entrada(s) de compra capturada(s), pero una compra no es consumo: entra producto, no sale.`
+      ? enPlural(` Sí hay ${cuenta.entradas} entrada(s) de compra capturada(s), pero una compra no es consumo: entra producto, no sale.`)
       : "";
     const notaAjustes = cuenta.ajustes
-      ? ` Hay ${cuenta.ajustes} conteo(s) o ajuste(s), que tampoco son consumo: son correcciones del padrón.`
+      ? enPlural(` Hay ${cuenta.ajustes} conteo(s) o ajuste(s), que tampoco [es|son] consumo: [es una corrección|son correcciones] del padrón.`)
       : "";
     return {
       ...base,
@@ -259,7 +258,7 @@ export function ritmoDeConsumo({
     const d = diasEntre(ultima, dia);
     return {
       ...base, hasta: ultima, cuantas: 0,
-      porque: `No ha salido nada de bodega en los últimos ${ventana} días. La última salida fue el ${fechaDicha(ultima)}, hace ${d} día(s). Con lo de antes no se puede decir a qué ritmo se está gastando HOY.${notaAvisos}`,
+      porque: enPlural(`No ha salido nada de bodega en los últimos ${ventana} días. La última salida fue el ${fechaDicha(ultima)}, hace ${d} día(s). Con lo de antes no se puede decir a qué ritmo se está gastando HOY.${notaAvisos}`),
     };
   }
 
@@ -301,12 +300,12 @@ export function ritmoDeConsumo({
     menor, mayor, tramoCorto,
     renglones: cuenta, descartadas, hayCapturasIncompletas,
     porque:
-      `Salieron ${cant(total)} en ${dias} día(s) (${dentro.length} salidas, ${periodoCorto(desde, hasta)}): ${cant(porDia)} al día.` +
+      enPlural(`Salieron ${cant(total)} en ${dias} día(s) (${dentro.length} salidas, ${periodoCorto(desde, hasta)}): ${cant(porDia)} al día.`) +
       (irregular
         ? ` Ojo: las salidas no son parejas —van de ${cant(menor)} a ${cant(mayor)}—, así que esto es un promedio de cosas distintas y la fecha que salga de aquí puede moverse.`
         : "") +
       (tramoCorto
-        ? ` Y es un tramo de ${dias} día(s), muy corto para llamarle ritmo: tómalo como primera idea, no como dato.`
+        ? enPlural(` Y es un tramo de ${dias} día(s), muy corto para llamarle ritmo: tómalo como primera idea, no como dato.`)
         : "") +
       notaAvisos,
   };
@@ -401,7 +400,7 @@ export function cuandoSeAcaba({ insumo, ritmo, hoy }) {
   return {
     sabe: true, dias, fecha: sumarDias(dia, dias), existencia: hay, porDia,
     yaSeAcabo: false,
-    porque: `Hay ${cant(hay)}${unidad} y se van ${cant(porDia)} al día: alcanza para ${dias} día(s) más, o sea hasta el ${fechaDicha(sumarDias(dia, dias))}.`,
+    porque: enPlural(`Hay ${cant(hay)}${unidad} y se van ${cant(porDia)} al día: alcanza para ${dias} día(s) más, o sea hasta el ${fechaDicha(sumarDias(dia, dias))}.`),
   };
 }
 
@@ -487,10 +486,10 @@ export function aTiempoDePedir({ insumo, ritmo, hoy, diasDeEntrega }) {
     fechaDePedir, diasParaPedir, yaEsTarde,
     diasDeEntrega: entrega, entregaSupuesta,
     dice: (yaEsTarde
-      ? `YA se pasó la fecha de pedir ${nombre}: había que pedirlo el ${fechaDicha(fechaDePedir)} y hoy es ${fechaDicha(dia)}, ${-diasParaPedir} día(s) después. Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s), así que si se pide hoy va a haber ${-diasParaPedir} día(s) sin producto.`
+      ? enPlural(`YA se pasó la fecha de pedir ${nombre}: había que pedirlo el ${fechaDicha(fechaDePedir)} y hoy es ${fechaDicha(dia)}, ${-diasParaPedir} día(s) después. Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s), así que si se pide hoy va a haber ${-diasParaPedir} día(s) sin producto.`)
       : diasParaPedir === 0
-        ? `Hoy es el día de pedir ${nombre}: se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`
-        : `Hay que pedir ${nombre} antes del ${fechaDicha(fechaDePedir)} (faltan ${diasParaPedir} día(s)). Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`)
+        ? enPlural(`Hoy es el día de pedir ${nombre}: se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`)
+        : enPlural(`Hay que pedir ${nombre} antes del ${fechaDicha(fechaDePedir)} (${enPlural(`falta(n) ${diasParaPedir} día(s)`)}). Se acaba el ${fechaDicha(acaba.fecha)} y el proveedor tarda ${entrega} día(s).`))
       + (notaEntrega ? ` ${notaEntrega}` : ""),
   };
 }
@@ -508,9 +507,9 @@ export const ESTADOS = ["ya va tarde", "se va a acabar", "no se sabe", "aguanta"
 // en pesos. La advertencia tiene que ir donde se levanta la alarma.
 function letraChicaDelRitmo(ritmo) {
   const marcas = [];
-  if (ritmo?.tramoCorto) marcas.push(`ese ritmo salió de un tramo de ${ritmo.dias} día(s), muy corto para llamarle ritmo`);
+  if (ritmo?.tramoCorto) marcas.push(enPlural(`ese ritmo salió de un tramo de ${ritmo.dias} día(s), muy corto para llamarle ritmo`));
   if (ritmo?.irregular) marcas.push(`las salidas no son parejas —van de ${cant(ritmo.menor)} a ${cant(ritmo.mayor)}—, así que es un promedio de cosas distintas`);
-  if (ritmo?.hayCapturasIncompletas) marcas.push(`hay ${ritmo.descartadas} renglón(es) de bodega que no se pudieron contar (sin cantidad, sin fecha o con fecha del futuro)`);
+  if (ritmo?.hayCapturasIncompletas) marcas.push(enPlural(`hay ${ritmo.descartadas} renglón(es) de bodega que no se [pudo|pudieron] contar (sin cantidad, sin fecha o con fecha del futuro)`));
   if (marcas.length === 0) return "";
   return ` Ojo: ${marcas.join("; ")}. La fecha puede moverse.`;
 }
@@ -579,7 +578,7 @@ export function loQueVaAFaltar({
       dice: estado === "no se sabe"
         ? acaba.porque
         : estado === "aguanta"
-          ? `${nombre}: aguanta ${acaba.dias} día(s), más allá de los ${horizonte} que se están mirando.${letraChica}`
+          ? enPlural(`${nombre}: aguanta ${acaba.dias} día(s), más allá de los ${horizonte} que se están mirando.${letraChica}`)
           : `${nombre}: ${acaba.porque} ${pedir.dice}${letraChica}`,
     };
   });
@@ -609,18 +608,18 @@ export function loQueVaAFaltar({
   const conRitmoMarcado = ordenadas.filter(f => f.ritmoMarcado && (f.estado === "ya va tarde" || f.estado === "se va a acabar"));
 
   const partes = [];
-  if (yaVanTarde.length) partes.push(`${yaVanTarde.length} insumo(s) YA se pasaron de la fecha de pedirlos: ${yaVanTarde.map(f => f.nombre).join(", ")}.`);
-  if (seVanAAcabar.length) partes.push(`${seVanAAcabar.length} más se acaban dentro de ${horizonte} días: ${seVanAAcabar.map(f => `${f.nombre} (${f.diasQueAguanta} día(s))`).join(", ")}.`);
+  if (yaVanTarde.length) partes.push(enPlural(`${yaVanTarde.length} insumo(s) YA se [pasó|pasaron] de la fecha de [pedirlo|pedirlos]: ${yaVanTarde.map(f => f.nombre).join(", ")}.`));
+  if (seVanAAcabar.length) partes.push(`${enPlural(`${seVanAAcabar.length} más se acaba(n)`)} dentro de ${horizonte} días: ${seVanAAcabar.map(f => enPlural(`${f.nombre} (${f.diasQueAguanta} día(s))`)).join(", ")}.`);
   if (conCosto.length) partes.push(`Reponer lo que falta anda por ${fmt(costoTotal)}, al costo promedio de la bodega.`);
   // Si NO hay ni un costo conocido no se habla de "ese total": no hay total
   // del cual hablar, y mandar a buscar un número que no está sólo confunde.
   if (sinCosto.length) partes.push(
     conCosto.length
-      ? `De ${sinCosto.length} insumo(s) no hay costo registrado, así que ese total va incompleto: ${sinCosto.map(f => f.nombre).join(", ")}.`
+      ? enPlural(`De ${sinCosto.length} insumo(s) no hay costo registrado, así que ese total va incompleto: ${sinCosto.map(f => f.nombre).join(", ")}.`)
       : `No hay costo registrado de ${sinCosto.map(f => f.nombre).join(", ")}, así que no se puede decir cuánto costaría reponerlo. No es que sea gratis: es que no se sabe.`
   );
   if (conRitmoMarcado.length) partes.push(`De ${conRitmoMarcado.length} de estas alarmas el ritmo viene marcado —tramo corto, salidas dispares o renglones que no se pudieron contar—: ${conRitmoMarcado.map(f => f.nombre).join(", ")}. Las fechas se pueden mover.`);
-  if (noSeSabe.length) partes.push(`De ${noSeSabe.length} insumo(s) NO se sabe si se van a acabar (falta existencia o falta ritmo). No saber no es que aguanten.`);
+  if (noSeSabe.length) partes.push(enPlural(`De ${noSeSabe.length} insumo(s) NO se sabe si se van a acabar (falta existencia o falta ritmo). No saber no es que aguanten.`));
   // Con la bodega VACIA, "nada se acaba" es cierto y enganoso al mismo tiempo:
   // se lee como "todo esta bien" cuando lo que pasa es que no hay ni un insumo
   // capturado. Es la misma falta que decir "ALCANZA" con cero bolsas.
@@ -719,7 +718,7 @@ export function pararaLaOperacion({
         ...comun, alcanza: null,
         dice: sinCantidad === renglonesDelPlan
           ? `De "${etiqueta}" no se dijo cuánto se va a ocupar, así que no se puede saber si alcanza.`
-          : `De "${etiqueta}" hay ${renglonesDelPlan} renglones en el plan y ${sinCantidad} no dice(n) cuánto, así que el total que se va a ocupar queda incompleto y no se puede saber si alcanza.`,
+          : enPlural(`De "${etiqueta}" hay ${renglonesDelPlan} renglones en el plan y ${sinCantidad} no dice(n) cuánto, así que el total que se va a ocupar queda incompleto y no se puede saber si alcanza.`),
       };
     }
     // Que no esté en el catálogo NO quiere decir que no haya. Quiere decir que
@@ -766,7 +765,7 @@ export function pararaLaOperacion({
         gastoAntesDeEmpezar: null, disponibleEseDia: null,
         falta: null, costoDeReponer: null, costoDesconocido: false,
         diasQueAguantaLaFaena: null, seParaEnElDia: null,
-        dice: `${etiqueta}: hoy hay ${cant(hay)}${unidad} y se ocupan ${cant(pedido)}, así que HOY alcanzaría. Pero el trabajo es en ${hastaQueEmpieza} día(s) y de este insumo no hay ritmo capturado —${minuscula(ritmo.porque)}—, así que no se puede saber cuánto va a quedar ese día. No es que alcance: es que no se sabe.${notaJuntos}`,
+        dice: enPlural(`${etiqueta}: hoy hay ${cant(hay)}${unidad} y se ocupan ${cant(pedido)}, así que HOY alcanzaría. Pero el trabajo es en ${hastaQueEmpieza} día(s) y de este insumo no hay ritmo capturado —${minuscula(ritmo.porque)}—, así que no se puede saber cuánto va a quedar ese día. No es que alcance: es que no se sabe.${notaJuntos}`),
       };
     }
 
@@ -790,12 +789,12 @@ export function pararaLaOperacion({
       seParaEnElDia: alcanza ? null : Math.min(diasPlan, diasQueAguanta + 1),
       dice: alcanza
         ? `${etiqueta}: se ocupan ${cant(pedido)}${unidad} y para ese día habría ${cant(disponible)}. Alcanza.` +
-          (gastoAntes !== null ? ` (Ya se descontaron ${cant(gastoAntes)} de lo que se gasta a diario en los ${hastaQueEmpieza} día(s) que faltan.)` : "") +
+          (gastoAntes !== null ? enPlural(` (Ya se descontaron ${cant(gastoAntes)} de lo que se gasta a diario en los ${hastaQueEmpieza} día(s) que falta(n).)`) : "") +
           letraChica + notaJuntos
         : `${etiqueta}: se ocupan ${cant(pedido)}${unidad} y para ese día habría ${cant(paraLaCuenta)}. Faltan ${cant(falta)}` +
           (costo?.sabe ? `, unos ${fmt(costo.costoTotal)}.` : ". No hay costo registrado, así que no se sabe cuánto costaría reponerlos.") +
-          (diasPlan > 1 ? ` El trabajo es de ${diasPlan} día(s) y con esto alcanza para ${diasQueAguanta}: se pararía el día ${Math.min(diasPlan, diasQueAguanta + 1)}.` : "") +
-          (gastoAntes !== null ? ` (Se descontaron ${cant(gastoAntes)} de lo que se gasta a diario en los ${hastaQueEmpieza} día(s) que faltan para empezar.)` : "") +
+          (diasPlan > 1 ? enPlural(` El trabajo es de ${diasPlan} día(s) y con esto alcanza para ${diasQueAguanta}: se pararía el día ${Math.min(diasPlan, diasQueAguanta + 1)}.`) : "") +
+          (gastoAntes !== null ? enPlural(` (Se descontaron ${cant(gastoAntes)} de lo que se gasta a diario en los ${hastaQueEmpieza} día(s) que falta(n) para empezar.)`) : "") +
           (noSePudoProyectar ? ` Y ése es el faltante de HOY: de este insumo no hay ritmo capturado, así que no se pudo descontar lo que se gaste entre hoy y el ${fechaDicha(fechaPlan)}; ese día puede faltar más.` : "") +
           letraChica + notaJuntos,
     };

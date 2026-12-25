@@ -146,7 +146,7 @@ with sync_playwright() as p:
     A.get_by_role("button", name="Guardar saldo inicial").click(); A.wait_for_timeout(800); tx = cuerpo(A); foto(A, "03-saldo-inicial")
     caso("el saldo inicial queda con su corte y dice que no trae evidencia (se pidió confirmar)", "CAJA DEL RANCHO: $8,000 al 15 nov 2026" in tx and "SIN evidencia" in tx and any("evidencia" in x.lower() for x in A.dialogos[-2:]), tx[:900])
     ir(A, "aldia"); tx = cuerpo(A)
-    caso("¿Alcanza? usa ese saldo con su fecha de corte", "CAJA DEL RANCHO: $8,000 al 15 nov 2026, hace 4 día(s)" in tx, tx[:700])
+    caso("¿Alcanza? usa ese saldo con su fecha de corte", "CAJA DEL RANCHO: $8,000 al 15 nov 2026, hace 4 días" in tx, tx[:700])
     caso("subió", subio(A))
     C = aparato(ADM)
     # Dentro ya está, pero un aparato nuevo todavía baja: se espera a que llegue lo que se va a leer, no un rato fijo (24 dic, con la máquina cargada).

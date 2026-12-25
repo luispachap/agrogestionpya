@@ -123,7 +123,7 @@ with sync_playwright() as p:
     # ══ El bono quedó por revisar: se decide después, con fundamento ══
     ir(pg, "nomina"); tab(pg, "Bonos")
     t = pg.locator("body").inner_text()
-    caso("el bono no se integra por llamarse «de productividad»: queda por revisar y se avisa", "por revisar: todavía no se sabe" in t and "1 bono(s) están por revisar" in t, plano(t)[:300])
+    caso("el bono no se integra por llamarse «de productividad»: queda por revisar y se avisa", "por revisar: todavía no se sabe" in t and "1 bono está por revisar" in t, plano(t)[:300])
     pg.get_by_role("button", name="Decidir si cuenta para el salario integrado").click()
     pg.get_by_role("button", name="Guardar la decisión").click(); pg.wait_for_timeout(200)
     sin = "Falta decir si cuenta" in pg.locator("body").inner_text()

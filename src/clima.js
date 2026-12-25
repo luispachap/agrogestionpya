@@ -76,7 +76,7 @@
 //  Sus pruebas están en src/clima.test.js.
 // ============================================================
 
-import { fechaLocal, sumarDias, diasEntre, Alza, fechaDicha, periodoCorto } from "./calculos.js";
+import { fechaLocal, sumarDias, diasEntre, Alza, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 
 /* ════════════ UN DATO QUE FALTA NO ES UN CERO ════════════ */
 
@@ -479,7 +479,7 @@ function revisarHora(h, todas, reglas) {
   } else if (!ll.completo) {
     faltantes.push(`el pronóstico se acaba ${ll.ultimaVista ? `a las ${horaEnPalabras(ll.ultimaVista.h)} del ${fechaDicha(ll.ultimaVista.dia)}` : "antes"}, así que no se sabe si va a llover dentro de las siguientes ${reglas.horasSinLluvia} horas`);
   } else if (ll.enBlanco > 0) {
-    faltantes.push(`de las ${reglas.horasSinLluvia} hora(s) que siguen a las ${horaEnPalabras(h.h)}, ${ll.enBlanco} vienen sin dato de lluvia (la primera, las ${horaEnPalabras(ll.primeraEnBlanco.h)}), así que no se sabe si se lava`);
+    faltantes.push(enPlural(`de las ${reglas.horasSinLluvia} hora(s) que sigue(n) a las ${horaEnPalabras(h.h)}, ${ll.enBlanco} vienen sin dato de lluvia (la primera, las ${horaEnPalabras(ll.primeraEnBlanco.h)}), así que no se sabe si se lava`));
   } else if (ll.probMax !== null && ll.probMax >= UMBRALES.probabilidadQueSeAvisa) {
     avisos.push(`hay ${ll.probMax}% de probabilidad de lluvia a las ${horaEnPalabras(ll.horaProbMax.h)}: no es un no, pero mira el cielo antes de cargar`);
   }
@@ -632,7 +632,7 @@ export function sePuedeAplicar({ pronostico, cuando, tipo = "fumigar", hoy = nul
     // NO SE SABE, ésa se resuelve saliendo a ver el viento, no parando la
     // faena — y es justo la distinción que este módulo existe para defender.
     const yLoQueNoSeSabe = noSeSabe.length > 0
-      ? ` De otras ${noSeSabe.length} hora(s) NO SE SABE: ${faltantes[0]}. Eso no es un no; se resuelve saliendo a ver.`
+      ? enPlural(` De otras ${noSeSabe.length} hora(s) NO SE SABE: ${faltantes[0]}. Eso no es un no; se resuelve saliendo a ver.`)
       : "";
     return {
       ...comun,
@@ -701,7 +701,7 @@ export function ventanasParaAplicar(pronostico, dias = 3, opciones = {}) {
     return {
       ok: false, tipo, ventanas: [], dias: [], bloquea: false, vencido: true,
       dice: `Este pronóstico va ${periodoCorto(primero, ultimo)} y hoy es ${fechaDicha(hoy)}: ya se venció` +
-        (viejo === null ? "" : ` hace ${viejo} día(s)`) +
+        (viejo === null ? "" : enPlural(` hace ${viejo} día(s)`)) +
         `. Las horas buenas de esos días ya pasaron y no se ofrecen como si fueran las de mañana. Baja el pronóstico otra vez cuando haya señal.`,
     };
   }
@@ -717,7 +717,7 @@ export function ventanasParaAplicar(pronostico, dias = 3, opciones = {}) {
   // "Los próximos N días" es una afirmación sobre el calendario, y sin saber
   // qué día es hoy no se puede hacer: se dicen los días con su nombre.
   const cuales = hoy
-    ? `los próximos ${elegidos.length} día(s)`
+    ? enPlural(`los próximos ${elegidos.length} día(s)`)
     : `los días que trae el pronóstico (${periodoCorto(elegidos[0], elegidos[elegidos.length - 1])})`;
 
   return {
@@ -734,7 +734,7 @@ export function ventanasParaAplicar(pronostico, dias = 3, opciones = {}) {
     dice: ventanas.length > 0
       ? `Para ${reglas.etiqueta}, las horas buenas de ${cuales}: ` + ventanas.map((v) => v.dice).join(" ")
       : sinSaber.length > 0
-        ? `No se encontró ninguna ventana buena para ${reglas.etiqueta} en ${cuales}, y de ${sinSaber.length} hora(s) falta el dato. No es lo mismo que decir que no hay: de esas horas no se sabe.`
+        ? enPlural(`No se encontró ninguna ventana buena para ${reglas.etiqueta} en ${cuales}, y de ${sinSaber.length} hora(s) falta el dato. No es lo mismo que decir que no hay: de esas horas no se sabe.`)
         : `En ${cuales} no hay ninguna hora buena para ${reglas.etiqueta}: ` +
           (unicos(evaluadas.flatMap((e) => e.razones))[0] || "el clima no da") + ".",
   };
@@ -804,7 +804,7 @@ export function alertasDelClima(pronostico, { ahora = null, desde = null, hoy = 
           horas: hrs, dias: null, yaPaso: hrs < 0,
           dice: hrs > 0 ? ` (${hrs === 1 ? "falta 1 hora" : `faltan ${hrs} horas`})`
             : hrs === 0 ? " (está pasando)"
-              : ` (ya pasó hace ${-hrs} hora(s))`,
+              : enPlural(` (ya pasó hace ${-hrs} hora(s))`),
         };
       }
     }
@@ -940,8 +940,8 @@ export function alertasDelClima(pronostico, { ahora = null, desde = null, hoy = 
   const ambar = pendientes.filter((a) => a.gravedad === "ambar");
 
   const cola = [
-    pasadas.length ? `${pasadas.length} aviso(s) de este pronóstico ya pasaron.` : null,
-    sinDato.length && pendientes.length ? `De ${sinDato.length} cosa(s) falta el dato.` : null,
+    pasadas.length ? enPlural(`${pasadas.length} aviso(s) de este pronóstico ya [pasó|pasaron].`) : null,
+    sinDato.length && pendientes.length ? enPlural(`De ${sinDato.length} cosa(s) falta el dato.`) : null,
   ].filter(Boolean).join(" ");
 
   return {
@@ -951,7 +951,7 @@ export function alertasDelClima(pronostico, { ahora = null, desde = null, hoy = 
       avisos[0] || null,
       pendientes.length === 0
         ? (sinDato.length > 0
-          ? `Ninguna alerta en lo que se alcanza a ver, pero de ${sinDato.length} cosa(s) falta el dato.`
+          ? enPlural(`Ninguna alerta en lo que se alcanza a ver, pero de ${sinDato.length} cosa(s) falta el dato.`)
           : pasadas.length > 0
             ? "Ninguna alerta por delante."
             : "Ninguna alerta en los días que trae el pronóstico.")
@@ -993,7 +993,7 @@ export function riegoNecesario({
       porque: `${p.porque} Sin pronóstico no se sabe si la lluvia va a hacer el trabajo del riego.` +
         (diasSinRiego === null
           ? " Tampoco se sabe cuándo se regó por última vez."
-          : ` Lo que sí se sabe: la última vez que se regó fue hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}.`),
+          : enPlural(` Lo que sí se sabe: la última vez que se regó fue hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}.`)),
     };
   }
 
@@ -1034,7 +1034,7 @@ export function riegoNecesario({
     avisos.push(`Se preguntó ${periodoCorto(dia, hasta)}, pero el pronóstico sólo llega al ${fechaDicha(cubiertos[cubiertos.length - 1])}: del ${fuera.map(fechaDicha).join(", ")} nadie miró nada.`);
   }
   if (parciales.length > 0) {
-    avisos.push(`De ${parciales.length} día(s) sólo se midieron algunas horas de lluvia (${parciales.map((d) => `${d.dia}: ${d.horasConLluvia} de 24`).join("; ")}), así que esos milímetros son un piso, no el total del día.`);
+    avisos.push(enPlural(`De ${parciales.length} día(s) sólo se midieron algunas horas de lluvia (${parciales.map((d) => `${d.dia}: ${d.horasConLluvia} de 24`).join("; ")}), así que esos milímetros son un piso, no el total del día.`));
   }
   if (enLaVentana.length === 0) {
     avisos.push(`El pronóstico no llega ${dia === hasta ? `al ${fechaDicha(dia)}` : periodoCorto(dia, hasta)} (va ${periodoCorto(p.desde, p.hasta)}).`);
@@ -1046,21 +1046,21 @@ export function riegoNecesario({
     ? Alza(periodoCorto(dia, cubiertos[cubiertos.length - 1]))
     : Alza(periodoCorto(dia, hasta));
   const recorte = (fuera.length > 0 && cubiertos.length > 0)
-    ? ` (se preguntó hasta el ${fechaDicha(hasta)}; de ${fuera.length} día(s) el pronóstico no alcanza)`
+    ? enPlural(` (se preguntó hasta el ${fechaDicha(hasta)}; de ${fuera.length} día(s) el pronóstico no alcanza)`)
     : "";
   const piso = parciales.length > 0
-    ? ` De ${parciales.length} día(s) sólo se midieron algunas horas: esos milímetros son un piso.`
+    ? enPlural(` De ${parciales.length} día(s) sólo se midieron algunas horas: esos milímetros son un piso.`)
     : "";
 
   const cuandoSeRego = diasSinRiego === null
     ? "No se sabe cuándo se regó por última vez"
-    : `Se regó hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}`;
+    : enPlural(`Se regó hace ${diasSinRiego} día(s), el ${fechaDicha(ultimoRiego)}`);
 
   // ── Viene bastante agua: eso sí se puede afirmar, venga de donde venga el
   //    calendario de riego. Lo que NO se hace es ordenar que no se riegue.
   if (mm !== null && mm >= mmQueSustituyenUnRiego) {
     if (diasSinRiego !== null && cada !== null && diasSinRiego > cada + dias) {
-      avisos.push(`Ojo: lleva ${diasSinRiego} día(s) sin riego y la lluvia buena llega hasta el ${fechaDicha(masMojado?.dia)}. Puede que la planta no aguante hasta entonces — eso lo ves tú en el suelo, no el pronóstico.`);
+      avisos.push(enPlural(`Ojo: lleva ${diasSinRiego} día(s) sin riego y la lluvia buena llega hasta el ${fechaDicha(masMojado?.dia)}. Puede que la planta no aguante hasta entonces — eso lo ves tú en el suelo, no el pronóstico.`));
     }
     return {
       ...datos, necesario: false, avisos,
@@ -1143,7 +1143,7 @@ export function planDelDia({ pronostico, hoy = null, ahora = null, tipo = "fumig
       al.horaConfiable ? null : al.avisos[0],
       urgentes.length ? urgentes.map((a) => a.dice).join(" ") : null,
       ven.dice,
-      al.sinDato.length ? `De ${al.sinDato.length} cosa(s) falta el dato del clima.` : null,
+      al.sinDato.length ? enPlural(`De ${al.sinDato.length} cosa(s) falta el dato del clima.`) : null,
     ].filter(Boolean)).join(" "),
   };
 }
@@ -1211,8 +1211,8 @@ export function describirEdad({ guardadoEn, ahora } = {}) {
     dice: horas < 1
       ? "Pronóstico de hace menos de una hora."
       : horas < 24
-        ? `Este pronóstico es de hace ${horas} hora(s).`
-        : `Este pronóstico es de hace ${dias} día(s): ya no dice qué va a pasar hoy. Sirve para ver qué venía, no para planear.`,
+        ? enPlural(`Este pronóstico es de hace ${horas} hora(s).`)
+        : enPlural(`Este pronóstico es de hace ${dias} día(s): ya no dice qué va a pasar hoy. Sirve para ver qué venía, no para planear.`),
   };
 }
 

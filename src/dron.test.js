@@ -145,7 +145,7 @@ test("una_foto_sin_fecha_NO_se_cuenta_como_de_hoy", () => {
   const r = recorrido({ fotos: [foto("f1", 22.7490, -102.4990, null)], parcelas: PARCELAS });
   assert.equal(r.vuelos.length, 0);
   assert.equal(r.sinFecha.length, 1);
-  assert.ok(r.dice.includes("NO se dieron por de hoy"));
+  assert.ok(r.dice.includes("NO se dio por de hoy"));
 });
 
 test("el_dia_de_la_foto_sale_de_la_hora_de_zacatecas_no_del_UTC_crudo", () => {
@@ -400,7 +400,7 @@ test("una_foto_dudosa_que_sostiene_el_ultimo_vuelo_se_dice", () => {
   const fa = r.filas.find(f => f.parcelaId === "a");
   assert.equal(fa.estado, "al día");
   assert.equal(fa.fotosDudosas, 1);
-  assert.ok(fa.dice.includes("alcanzaban más de una parcela"));
+  assert.ok(fa.dice.includes("alcanzaba más de una parcela"));
   assert.equal(r.sinMirar.dudosas, 1);
 });
 
@@ -482,8 +482,8 @@ test("las_fotos_sin_gps_de_un_vuelo_no_se_esfuman_de_la_comparacion", () => {
   );
   assert.equal(c.sinGps.antes, 1);
   assert.equal(c.sinGps.despues, 0);
-  assert.ok(c.dice.includes("no traen GPS"));
-  assert.ok(c.dice.includes("no borradas"));
+  assert.ok(c.dice.includes("no trae GPS"));
+  assert.ok(c.dice.includes("no borrada"));
 });
 
 test("si_se_empareja_por_orden_se_dice_que_puede_no_ser_el_mismo_punto", () => {
@@ -586,7 +586,7 @@ test("una_aplicacion_sin_parcela_anotada_no_se_da_por_de_esta_parcela", () => {
   assert.equal(r.contexto.aplicaciones.length, 0);
   assert.ok(!r.pregunta.includes("SIN PARCELA"));
   assert.equal(r.noSeUsaron.sinParcela, 1);
-  assert.ok(r.pregunta.includes("NO se le pegaron"));
+  assert.ok(r.pregunta.includes("NO se le pegó"));
 });
 
 /* ════════════ 3 · NADA BLOQUEA, Y LA IA OPINA ════════════ */

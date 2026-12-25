@@ -39,7 +39,7 @@
 // ============================================================
 
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { fechaLocal, multiplicarDinero } from "./calculos.js";
+import { fechaLocal, multiplicarDinero, enPlural } from "./calculos.js";
 
 /* ════════════ NÚMEROS DICHOS CON LA BOCA ════════════ */
 
@@ -447,5 +447,5 @@ function resumirPropuestas(props) {
   const conDudas = props.filter(p => p.falta.length > 0 || p.ambiguos.length > 0).length;
   return partes.length === 0
     ? "No se entendió nada de lo dicho. Se guarda el audio completo como nota."
-    : `Se entendieron ${partes.join(", ")}.` + (conDudas > 0 ? ` ${conDudas} necesita(n) que completes algo antes de guardarse.` : "");
+    : `Se entendieron ${partes.join(", ")}.` + (conDudas > 0 ? enPlural(` ${conDudas} necesita(n) que completes algo antes de guardarse.`) : "");
 }

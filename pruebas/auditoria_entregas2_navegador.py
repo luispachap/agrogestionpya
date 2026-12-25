@@ -129,7 +129,7 @@ with sync_playwright() as p:
     # ══ 5. Una herramienta que no regresa: el plazo ══
     avanza(B, 24 * 8); B.reload(); B.wait_for_selector("#root > *", state="attached"); B.wait_for_timeout(3500); hora(B)
     ir(B, "entregas"); tab(B, "Por cerrar"); tx = cuerpo(B)
-    caso("a los ocho días la pala que sigue con Ana sale para cerrar, diciendo desde cuándo", "PALA INVENTADA" in tx and ("8 día" in tx or "día(s)" in tx), tx[:800])
+    caso("a los ocho días la pala que sigue con Ana sale para cerrar, diciendo desde cuándo", "PALA INVENTADA" in tx and "8 días" in tx, tx[:800])
 
     caso("nada quedó sin subir ni rechazado por la base", subio(A) and subio(B) and not nube.ocupados, nube.ocupados[:3])
     caso("ninguna pantalla tronó", not errs, errs[:2])

@@ -1,4 +1,5 @@
 // EL MENÚ en teléfono y en computadora, «¿Qué quieres registrar?» y ver la app como otro perfil (docs/reglas/pantallas.md).
+import { enPlural } from "../calculos.js";
 import { useState, useEffect, useMemo, useContext } from "react";
 import { textoDeVista, PERFILES_DE_VISTA, personasPara } from "../vista.js";
 import {
@@ -231,7 +232,7 @@ export function MenuTodo({ acomodar: empiezaAcomodando, buscando = false }) {
         })}
         {!hallados && !acomodar && escondidos > 0 && (
           <button className="acc-link" style={{ display: "block", margin: "4px auto 0" }} onClick={() => setVerEscondidos(v => !v)}>
-            {verEscondidos ? "Volver a esconderlos" : `Tienes ${escondidos} grupo(s) escondido(s) · Ver`}
+            {verEscondidos ? "Volver a esconderlos" : enPlural(`Tienes ${escondidos} grupo(s) escondido(s) · Ver`)}
           </button>
         )}
 

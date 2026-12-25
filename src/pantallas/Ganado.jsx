@@ -1,6 +1,6 @@
 // La pantalla «Ganado» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { fechaDicha } from "../calculos.js";
+import { fechaDicha, enPlural } from "../calculos.js";
 import { avisar, pedirTexto } from "../avisar.js";
 import { useState } from "react";
 import {
@@ -208,7 +208,7 @@ function Ganado({ data, add, upd, session, onClose }) {
             )}
             {cuadre.sinMotivo > 0 && (
               <div className="text-xs" style={{ color: "var(--red)", marginTop: 4 }}>
-                {cuadre.sinMotivo} baja(s) sin motivo. Un animal no debería salir del hato sin decir por qué.
+                {enPlural(`${cuadre.sinMotivo} baja(s) sin motivo.`)} Un animal no debería salir del hato sin decir por qué.
               </div>
             )}
           </div>

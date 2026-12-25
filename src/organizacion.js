@@ -13,7 +13,7 @@
 //     equipo sale «sin equipo»; una unidad sin responsable sale «sin responsable». No se supone.
 //   · Lo que está por confirmar se dice: `provisional`.
 import { nuevoEvento, sinRepetir, estaVigente, vigentes, cancelarEvento, negado, validacionDe } from "./eventos.js";
-import { sumarDias, fechaDicha, periodoCorto } from "./calculos.js";
+import { sumarDias, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 
 export const T_UNIDAD = "org_unidad", T_UNIDAD_CAMBIO = "org_unidad_cambio", T_UNIDAD_CIERRE = "org_unidad_cierre";
 export const T_CARGO = "org_cargo", T_CARGO_FIN = "org_cargo_fin";
@@ -148,7 +148,7 @@ export function cerrarUnidad({ eventos = [], unidadId, hasta, motivo, quien, cua
   if (!texto(motivo)) return { ok: false, dice: "Di por qué se cierra." };
   const hijas = org.unidades.filter(x => x.dependeDe === unidadId);
   if (hijas.length) return { ok: false, dice: `Primero di de quién van a depender: ${hijas.map(x => x.nombre).join(", ")}.` };
-  if (u.miembros.length) return { ok: false, dice: `Todavía tiene ${u.miembros.length} persona(s). Primero di a qué equipo pasan.` };
+  if (u.miembros.length) return { ok: false, dice: enPlural(`Todavía tiene ${u.miembros.length} persona(s). Primero di a qué equipo pasan.`) };
   return { ok: true, evento: hecho(T_UNIDAD_CIERRE, { unidadId, hasta, motivo: texto(motivo), nombre: u.nombre, responsable: u.responsable ? { id: u.responsable.personaId, nombre: u.responsable.nombre } : null }, { quien, cuando, hoy, id }), dice: `«${u.nombre}» queda cerrada desde el ${fechaDicha(sumarDias(hasta, 1))}. Su historial se conserva.` };
 }
 

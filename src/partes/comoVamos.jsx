@@ -1,7 +1,7 @@
 // ¿CÓMO VAMOS? y lo que viene la próxima semana.
 import { perezosa } from "../perezosa.jsx";
 import { PARTES_DE_COMO_VAMOS } from "../menu.js";
-import { fmt, periodoCorto, diasConNombre, sumarDinero } from "../calculos";
+import { fmt, periodoCorto, diasConNombre, sumarDinero, enPlural } from "../calculos";
 import { calcProyeccionSemanal } from "../piezas.jsx";
 import { Ic } from "../icons.jsx";
 
@@ -109,7 +109,7 @@ export function ProyeccionSemanal({ incrustado, data, onClose }) {
         {p.comprasPendientes > 0 && (
           <div className="alert alert-gold">
             <span className="alert-icon"><Ic e="🛒" /></span>
-            <div className="alert-body"><div className="alert-title">{p.comprasPendientes} orden(es) de compra pendiente(s)</div><div className="alert-desc">Revisa la sección de compras para ver montos</div></div>
+            <div className="alert-body"><div className="alert-title">{p.comprasPendientes}{enPlural(" [orden|órdenes] de compra pendiente(s)", p.comprasPendientes)}</div><div className="alert-desc">Revisa la sección de compras para ver montos</div></div>
           </div>
         )}
 

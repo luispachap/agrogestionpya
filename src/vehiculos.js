@@ -11,7 +11,7 @@
 //  Todavía NO se reparte ese costo a las parcelas: con qué criterio (por viaje,
 //  por persona, por hora) es una regla del rancho que no se ha decidido.
 // ════════════════════════════════════════════════════════════════════════
-import { sumarDinero, delRancho, fechaDicha, fmt } from "./calculos.js";
+import { sumarDinero, delRancho, fechaDicha, fmt, enPlural } from "./calculos.js";
 
 // ¿Es combustible? Por su categoría o por cómo se llama. Sirve para saber si al costo real de una máquina le falta lo principal.
 export const esCombustible = (categoria, nombre) => categoria === "combustible" || /di[eé]sel|gasolina|combustible|magna|premium/i.test(String(nombre || ""));
@@ -193,7 +193,7 @@ export function repartirVehiculos({ vehiculos = [], costos = [], trabajo = [], c
           if (m[i] <= 0) return;
           if (u.sinParcela) { noProduccion = sumarDinero(noProduccion, m[i]); return; }
           if (u.destinos.length === 0) { pendientes.push({ monto: m[i], origen: "compartido", fecha: u.fecha, porque: `${u.que}: no hay trabajo registrado de esa cuadrilla ese día, no se sabe a qué parcela benefició.` }); return; }
-          carga(m[i], u.destinos, "compartido", u.que, u.fecha, `En el mes sumaron ${enPesos(compartido)} y se repartieron ${({ horas: "por horas de uso", viajes: "por viajes", km: "por kilómetros", periodo: "parejo" })[criterioVehiculo]} entre ${usos.length} uso(s); a "${u.que}" le tocaron ${enPesos(m[i])}.`);
+          carga(m[i], u.destinos, "compartido", u.que, u.fecha, enPlural(`En el mes sumaron ${enPesos(compartido)} y se repartieron ${({ horas: "por horas de uso", viajes: "por viajes", km: "por kilómetros", periodo: "parejo" })[criterioVehiculo]} entre ${usos.length} uso(s); a "${u.que}" le tocaron ${enPesos(m[i])}.`));
         });
       }
     }

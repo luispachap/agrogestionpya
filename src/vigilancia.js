@@ -28,7 +28,7 @@
 //  Sus pruebas están en src/vigilancia.test.js.
 // ============================================================
 
-import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras, fechaDicha, diasConNombre } from "./calculos.js";
+import { sumarDinero, fechaLocal, diasEntre, mesLocal, fmt, saldoCredito, estaCancelado, fechaCorta, mesEnPalabras, fechaDicha, diasConNombre, enPlural } from "./calculos.js";
 import { vigentes } from "./eventos.js";
 import { cuentasDeMaquinas } from "./equipos.js";
 
@@ -94,7 +94,7 @@ export function alcanzaPara({ bolsas, compromisos, hoy, diasParaEnvejecer = 15 }
         ? `De ${b.nombre} no se sabe el saldo.`
         : dias === null ? `${b.nombre}: ${fmt(saldo)}, sin fecha de corte.`
         : dias === 0 ? `${b.nombre}: ${fmt(saldo)}, al día de hoy.`
-        : `${b.nombre}: ${fmt(saldo)} al ${fechaDicha(b.saldoAl)}, hace ${dias} día(s).`,
+        : enPlural(`${b.nombre}: ${fmt(saldo)} al ${fechaDicha(b.saldoAl)}, hace ${dias} día(s).`),
     };
   });
 
@@ -151,7 +151,7 @@ export function loQueDejoDeAparecer({ rutinas, hoy }) {
     if (cada === null) {
       return {
         ...r, ultima, dias, estado: "sin ritmo",
-        dice: `${r.que}: la última vez fue hace ${dias} día(s). No se ha dicho cada cuánto debería aparecer, así que no se puede saber si va tarde.`,
+        dice: enPlural(`${r.que}: la última vez fue hace ${dias} día(s). No se ha dicho cada cuánto debería aparecer, así que no se puede saber si va tarde.`),
       };
     }
     if (dias > cada) {
@@ -160,7 +160,7 @@ export function loQueDejoDeAparecer({ rutinas, hoy }) {
         dice: `${r.que} lleva ${dias} días sin aparecer, y debería ser cada ${cada}. Última vez: ${fechaDicha(ultima)}.`,
       };
     }
-    return { ...r, ultima, dias, estado: "al día", dice: `${r.que}: al día (hace ${dias} día(s)).` };
+    return { ...r, ultima, dias, estado: "al día", dice: enPlural(`${r.que}: al día (hace ${dias} día(s)).`) };
   });
 
   return {

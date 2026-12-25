@@ -7,7 +7,7 @@ import { borrarAlmacenDeEventos } from "../almacenEventos.js";
 import { supabaseListo, ESPACIO, LLAVES } from "../supabase";
 import { abrirRestauracion, leerRestauraciones, directorioDeCuentas, subirColeccion } from "../dataApi";
 import { Ic } from "../icons.jsx";
-import { vivos, diaCorto } from "../calculos";
+import { vivos, diaCorto, enPlural } from "../calculos";
 import { conSelloOriginal } from "../filas.js";
 import { loDeAntes, sobreDeRespaldo, revisarRespaldo, soloLoCapturado, LLAVES_ANTERIORES } from "../espacio.js";
 import { INITIAL, today, lsGet, TABLAS_NUBE, permisosVivos, quienDe } from "../piezas.jsx";
@@ -43,7 +43,7 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
       URL.revokeObjectURL(url);
       // Que se bajó queda anotado: con eso el inicio sabe cuándo recordar la siguiente (src/copia.js).
       if (add && session) { const r = registrarCopia({ registros, porSubir: pendientes, quien: quienDe(session), cuando: new Date().toISOString(), fecha: today() }); if (r.ok) add("eventos", r.evento); }
-      setMsg({ tipo: "ok", txt: pendientes > 0 ? `Respaldo descargado. Ojo: este aparato tiene ${pendientes} registro(s) que todavía no suben a la nube; van dentro del respaldo.` : "Respaldo descargado. Guárdalo fuera del teléfono (correo, computadora o memoria)." });
+      setMsg({ tipo: "ok", txt: pendientes > 0 ? enPlural(`Respaldo descargado. Ojo: este aparato tiene ${pendientes} registro(s) que todavía no sube(n) a la nube; va(n) dentro del respaldo.`) : "Respaldo descargado. Guárdalo fuera del teléfono (correo, computadora o memoria)." });
     } catch (e) {
       setMsg({ tipo: "err", txt: "No se pudo exportar: " + e.message });
     }
@@ -82,8 +82,8 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
         }
         setSubiendo(false);
         setMsg(fallas.length === 0
-          ? { tipo: "ok", txt: `Datos restaurados en este aparato y ${subidos} registro(s) revisados contra la nube: lo que faltaba se puso y lo que ya estaba no se tocó.${abierta.ok ? " Lo que se había perdido conserva a quien lo autorizó y queda marcado como restaurado." : " Ojo: lo que se había perdido quedó autorizado a nombre de tu cuenta."}` }
-          : { tipo: "err", txt: `Restaurado en este aparato, pero NO todo subió a la nube. Subieron ${subidos} registro(s); faltó: ${fallas.join("; ")}. No borres el archivo de respaldo.` });
+          ? { tipo: "ok", txt: enPlural(`Datos restaurados en este aparato y ${subidos} registro(s) revisado(s) contra la nube: lo que faltaba se puso y lo que ya estaba no se tocó.${abierta.ok ? " Lo que se había perdido conserva a quien lo autorizó y queda marcado como restaurado." : " Ojo: lo que se había perdido quedó autorizado a nombre de tu cuenta."}`) }
+          : { tipo: "err", txt: enPlural(`Restaurado en este aparato, pero NO todo subió a la nube. [Subió|Subieron] ${subidos} registro(s); faltó: ${fallas.join("; ")}. No borres el archivo de respaldo.`) });
       } catch (err) {
         setSubiendo(false);
         setMsg({ tipo: "err", txt: "El archivo está dañado o no es un respaldo." });
@@ -144,7 +144,7 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
           {supabaseListo && <div className="form-group"><label className="form-label" htmlFor="motivo-restauracion">Por qué se restaura</label>
             <input id="motivo-restauracion" className="inp" aria-label="Por qué se restaura" placeholder="Ej: se perdieron los registros del 19 de noviembre" value={motivo} onChange={e => setMotivo(e.target.value)} />
             <div className="text-xs text-muted" style={{ marginTop: 4 }}>Restaurar no cambia quién autorizó cada pago o cierre: lo conserva, y deja anotado quién restauró, cuándo y por qué.</div></div>}
-          {restauraciones.length > 0 && <div className="text-xs text-muted mb-3 restauraciones-hechas"><b>Restauraciones hechas:</b>{restauraciones.map((r, i) => <div key={i}>{diaCorto(r.desde)} · «{r.motivo}» · {r.eventos} evento(s) recuperaron su autorización</div>)}</div>}
+          {restauraciones.length > 0 && <div className="text-xs text-muted mb-3 restauraciones-hechas"><b>Restauraciones hechas:</b>{restauraciones.map((r, i) => <div key={i}>{diaCorto(r.desde)} · «{r.motivo}» · {r.eventos}{enPlural(" evento(s) [recuperó|recuperaron] su autorización", r.eventos)}</div>)}</div>}
           {supabaseListo && permisosVivos() && permisosVivos().rol !== "superadmin" ? <div className="text-sm text-muted">Restaurar un respaldo lo abre un superadministrador (queda anotado quién y por qué).</div> : <>
           <input ref={fileRef} type="file" accept="application/json,.json" onChange={importar} style={{ display: "none" }} />
           <button className="btn btn-outline" disabled={subiendo} onClick={() => fileRef.current && fileRef.current.click()}><Ic e="📤" /> {subiendo ? "Subiendo a la nube…" : "Elegir archivo de respaldo"}</button></>}
@@ -179,9 +179,9 @@ function RespaldoDatos({ data, crudos, setData, add, session, pendientes = 0, on
           </div>
           <button className="btn btn-outline" style={{ width: "100%", borderColor: "var(--gold)", color: "var(--gold)" }} onClick={async () => {
             // Con capturas sin subir NO se hace: aquí es el único lugar donde están.
-            if (pendientes > 0) { setMsg({ tipo: "err", txt: `Este aparato tiene ${pendientes} registro(s) que todavía no suben a la nube. Recargar ahora los perdería: espera a tener señal (o descarga antes un respaldo).` }); return; }
+            if (pendientes > 0) { setMsg({ tipo: "err", txt: enPlural(`Este aparato tiene ${pendientes} registro(s) que todavía no sube(n) a la nube. Recargar ahora lo(s) perdería: espera a tener señal (o descarga antes un respaldo).`) }); return; }
             const van = (lsGet(LLAVES.camino) || []).length;
-            if (van > 0) { setMsg({ tipo: "err", txt: `Van subiendo ${van} registro(s) y la nube todavía no contesta. Recargar ahora los perdería: espera tantito y vuelve a intentar.` }); return; }
+            if (van > 0) { setMsg({ tipo: "err", txt: enPlural(`Van subiendo ${van} registro(s) y la nube todavía no contesta. Recargar ahora los perdería: espera tantito y vuelve a intentar.`) }); return; }
             if (!(await preguntar("Se borrará la copia de datos de ESTE dispositivo y se recargará desde la nube. ¿Continuar?"))) return;
             try {
               // Sólo el cajón de ESTE espacio. Lo de antes no se toca.

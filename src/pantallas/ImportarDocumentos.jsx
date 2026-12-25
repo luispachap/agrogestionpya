@@ -1,6 +1,6 @@
 // La pantalla «ImportarDocumentos» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico, diaConNombre, fechaDicha, conFechasDichas, periodoCorto, Alza } from "../calculos.js";
+import { unico, diaConNombre, fechaDicha, conFechasDichas, periodoCorto, Alza, enPlural } from "../calculos.js";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase, supabaseListo, LLAVES } from "../supabase";
 import { ESTADOS as ESTADOS_DOC, decirCuantos, CLASES as CLASES_DOC, CAMPOS_DE, NOMBRE_DE_CAMPO, esBasura, proponer, refrescar, recibirDocumento, anotarLectura, confirmarIncorporacion, descartarDocumento, eventoDeAprendizaje, bandejaDe, historicoDe, aprendidosDe, resumenDeBandeja, resumenDelHistorico } from "../importacion.js";
@@ -236,7 +236,7 @@ function DescargaSat({ hoy, recibir, ocupado, irABandeja }) {
       {mias.length === 0 && <div className="text-sm text-muted" style={{ padding: "10px 0" }}>Todavía nada.</div>}
       {mias.map(s => <div key={s.clave} style={{ borderTop: "1px solid var(--border-soft)", padding: "8px 0" }}>
         <div className="flex-b text-sm"><b>{s.tipo === "emitidos" ? "Emitidas" : "Recibidas"} · {periodoCorto(s.desde, s.hasta)}</b><span className="text-xs" style={{ color: s.estado === "error" ? "var(--red)" : s.estado === "bajada" ? "var(--safe)" : "var(--gold)" }}>{ESTADO_EN_PALABRAS[s.estado] || s.estado}</span></div>
-        <div className="text-xs text-muted">{s.rfc}{s.numero != null ? ` · ${s.numero} comprobante(s)` : ""}{s.paquetes?.length ? ` · ${s.paquetes.length} paquete(s)` : ""}{s.dice ? ` · ${s.dice}` : ""}</div>
+        <div className="text-xs text-muted">{s.rfc}{s.numero != null ? enPlural(` · ${s.numero} comprobante(s)`) : ""}{s.paquetes?.length ? enPlural(` · ${s.paquetes.length} paquete(s)`) : ""}{s.dice ? ` · ${s.dice}` : ""}</div>
         {s.estado === "bajada" && <button className="btn-ghost" style={{ marginTop: 4 }} onClick={irABandeja}>Ver en la bandeja</button>}
         {!publica && ["pedida", "aceptada", "en_proceso", "terminada"].includes(s.estado) && <div className="text-xs text-muted">Para saber cómo va, abre la e.firma de {s.rfc}.</div>}
       </div>)}
@@ -462,9 +462,9 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
       vistos.push({ ...doc, estado: leido.estado, uuid: limpio.cfdi?.uuid || leido.res?.uuid || null });
       if (leido.res?.envios) conEnvios = { ...doc, estado: leido.estado };
     }
-    if (repetidos) notas.unshift(`${repetidos} archivo(s) ya se habían recibido antes: no se recibieron otra vez (están en la lista).`);
-    if (releidos) notas.unshift(`${releidos} archivo(s) ya se habían subido y no se habían leído completos: se volvieron a leer.`);
-    if (sinOriginal) notas.push(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`);
+    if (repetidos) notas.unshift(enPlural(`${repetidos} archivo(s) ya se [había|habían] recibido antes: no se [recibió|recibieron] otra vez (está(n) en la lista).`));
+    if (releidos) notas.unshift(enPlural(`${releidos} archivo(s) ya se [había|habían] subido y no se [había leído completo: se volvió|habían leído completos: se volvieron] a leer.`));
+    if (sinOriginal) notas.push(enPlural(`Este aparato no deja guardar archivos (¿modo privado?): de ${sinOriginal} documento(s) se guardó lo leído, pero no el original.`));
     setAviso(notas); setAvance(null); trabajando.current = false; setFiltro("atender");
     // Los envíos de una cosecha no se incorporan aquí: se abre su ventana, que dice a dónde van y los lleva.
     if (conEnvios) await abrir(conEnvios);
@@ -500,7 +500,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
     if (trabajando.current || lista.length === 0) return; trabajando.current = true; let faltan = 0;
     for (let i = 0; i < lista.length; i++) { setAvance({ total: lista.length, hechas: i, actual: lista[i].nombre }); await cede(); if ((await releer(lista[i])).estado === "sin_original") faltan++; }
     setAvance(null); trabajando.current = false;
-    setAviso(faltan ? [`${faltan} documento(s) no se pudieron volver a leer porque su original no está en este aparato ni en la nube. Vuelve a subirlos.`] : []);
+    setAviso(faltan ? [enPlural(`${faltan} documento(s) no se [pudo|pudieron] volver a leer porque su original no está en este aparato ni en la nube. Vuelve a subirlo(s).`)] : []);
   };
   const abrir = async (d) => {
     setDice(""); setMotivo(""); setEnsena(null);
@@ -570,7 +570,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
     // Sólo se aprende de lo que una persona confirmó: ahora sí, las columnas que reconoció la IA quedan para las siguientes hojas iguales.
     if (resultado.aprendidoIA) { const a = eventoDeAprendizaje({ aprendidos, ...resultado.aprendidoIA, ...sello() }); if (a.ok) add("eventos", a.evento); }
     olvidarPropuesta(LLAVES.importacion, doc.id);
-    const partes = Object.entries(c.cuenta).map(([k, n]) => `${n} ${({ egresos: "gasto(s)", historico: "renglón(es) al histórico", trabajadores: "persona(s)", proveedores: "proveedor(es)" })[k] || k}`);
+    const partes = Object.entries(c.cuenta).map(([k, n]) => enPlural(`${n} ${({ egresos: "gasto(s)", historico: "renglón(es) al histórico", trabajadores: "persona(s)", proveedores: "proveedor(es)" })[k] || k}`));
     setAbierto(null); setAviso([`«${doc.nombre}» incorporado: ${partes.join(" · ")}.${c.cuenta.egresos ? " Los gastos quedaron en Finanzas; los de «insumos» hay que decir qué fueron." : ""}`]);
   };
   // UNA RAYA SE METE ENTERA DE UN TOQUE (Luis, 10 dic: «lo de las propuestas se me hace una aberración… mete todo tú»):
@@ -643,7 +643,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           {ini.sabido && !ini.inicio && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 8 }}>Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de cuando sean. Lo demás, mientras no se declare la fecha de inicio de operaciones (en Arranque), entra como histórico; de ahí sólo cuenta la raya.</div>}
           {ini.sabido && ini.inicio && <div className="text-xs text-muted" style={{ marginTop: 8 }}>La operación arrancó el {fechaDicha(ini.inicio)}. Las facturas se meten en "Facturas": cuentan como gasto en su fecha, sean de antes o de después. De lo demás, lo anterior entra como histórico (sólo cuenta la raya) y lo posterior se propone como gasto por confirmar.</div>}
           {aviso.map((a, i) => <div key={i} className="text-sm" style={{ color: "var(--gold)", marginTop: 6 }}>{a}</div>)}
-          {candidatos.length > 0 && !avance && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{candidatos.length} documento(s) no se pudieron leer gratis (fotos, escaneos u hojas desordenadas). Se pueden leer con IA, uno por uno o todos, en la pestaña «Lectura con IA».</div>}
+          {candidatos.length > 0 && !avance && <div className="text-xs text-muted" style={{ marginTop: 8 }}>{candidatos.length}{enPlural(" documento(s) no se [pudo|pudieron] leer gratis (fotos, escaneos u hojas desordenadas). Se puede(n) leer con IA, uno por uno o todos, en la pestaña «Lectura con IA».", candidatos.length)}</div>}
           {(pendientesDeLeer.length > 0 || conError.length > 0) && !avance && <div className="acc-row" style={{ marginTop: 8 }}>
             {pendientesDeLeer.length > 0 && <button onClick={() => releerVarios(pendientesDeLeer)}>Seguir leyendo los {pendientesDeLeer.length} que faltan</button>}
             {conError.length > 0 && <button onClick={() => releerVarios(conError)}>Reintentar los {conError.length} que fallaron</button>}
@@ -691,7 +691,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
             <div className="mo-act"><span>La IA no pudo leerlos</span><span /><b>{mi.noPudo}</b></div>
             <div className="mo-act"><span>Leídos, falta que alguien los confirme</span><span /><b>{mi.pendientes}</b></div>
             <div className="mo-act"><span>La app pidió revisión humana (dudas, sumas que no cuadran, datos sin leer)</span><span /><b>{mi.pidieronRevision}</b></div>
-            <div className="text-sm" style={{ marginTop: 8 }}>{mi.tasa == null ? "Todavía no hay documentos confirmados o descartados por una persona: no hay con qué medir." : `De ${mi.decididos} documento(s) ya decididos por una persona, ${mi.tasa} % se aceptaron tal cual.`}{mi.superior ? ` ${mi.superior} necesitaron el nivel superior.` : ""}</div>
+            <div className="text-sm" style={{ marginTop: 8 }}>{mi.tasa == null ? "Todavía no hay documentos confirmados o descartados por una persona: no hay con qué medir." : enPlural(`De ${mi.decididos} documento(s) ya decidido(s) por una persona, ${mi.tasa} % se aceptaron tal cual.`)}{mi.superior ? ` ${mi.superior} necesitaron el nivel superior.` : ""}</div>
           </>}
         </div>
         {candidatos.length > 0 && <div className="card">
@@ -703,7 +703,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           <div className="card-title">Costo por documento</div>
           {mi.filas.slice(0, 100).map(f => <div key={f.docId} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <div className="flex-b"><b className="text-sm" style={{ wordBreak: "break-word" }}>{f.nombre}</b><span className="text-sm" style={{ whiteSpace: "nowrap", marginLeft: 8 }}>{enDolares(f.microusd)}</span></div>
-            <div className="text-xs text-muted">{NOMBRE_DE_RESULTADO[f.resultado]} · {f.lecturas} lectura(s) · {f.modelo}{f.revision.length ? ` · pidió revisión: ${f.revision[0]}` : ""}</div>
+            <div className="text-xs text-muted">{NOMBRE_DE_RESULTADO[f.resultado]} · {f.lecturas}{enPlural(" lectura(s) · ", f.lecturas)}{f.modelo}{f.revision.length ? ` · pidió revisión: ${f.revision[0]}` : ""}</div>
           </div>)}<YMas n={mi.filas.length} de={100} />
         </div>}
       </>}
@@ -760,11 +760,11 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           const dif = [...c.actividades, ...c.ubicaciones, ...c.cultivos].filter(x => !["coincide", "compatible: un papel no dice cuál", "mismo cultivo, clasificado distinto"].includes(x.estado));
           return (<div key={d.fecha} style={{ borderTop: "1px solid var(--border-soft)", padding: "6px 0" }}>
             <div className="text-sm font-bold">{d.dia} {fechaDicha(d.fecha)}</div>
-            <div className="text-xs text-muted">A: {a.documento} ({a.renglones.length} renglones) · B: {b.documento} ({b.renglones.length}){d.fuentes.length > 2 ? ` · y ${d.fuentes.length - 2} papel(es) más` : ""}</div>
+            <div className="text-xs text-muted">A: {a.documento} ({a.renglones.length} renglones) · B: {b.documento} ({b.renglones.length}){d.fuentes.length > 2 ? enPlural(` · y ${d.fuentes.length - 2} papel(es) más`) : ""}</div>
             <div className="text-xs">Actividades: {c.actividades.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
             <div className="text-xs">Lugares: {c.ubicaciones.map(x => `${x.clave} ${x.enA}/${x.enB}${x.estado.startsWith("compatible") ? " (un papel no dice cuál)" : ""}`).join(" · ") || "—"}</div>
             <div className="text-xs">Cultivos: {c.cultivos.map(x => `${x.clave} ${x.enA}/${x.enB}`).join(" · ") || "—"}</div>
-            <div className="text-xs" style={{ color: dif.length ? "var(--gold)" : "var(--muted)" }}>{dif.length ? `${dif.length} cosa(s) no coinciden: ${dif.slice(0, 6).map(x => `${x.clave} (${x.estado})`).join(", ")}${dif.length > 6 ? ` y ${dif.length - 6} más` : ""}.` : "Lo que se pudo comparar coincide."} Personas que podrían ser la misma: {c.personas.posibles.length} (por confirmar); sin pareja: {c.personas.sinParejaEnA.length + c.personas.ambiguas.length} en A y {c.personas.sinParejaEnB.length} en B.</div>
+            <div className="text-xs" style={{ color: dif.length ? "var(--gold)" : "var(--muted)" }}>{dif.length ? enPlural(`${dif.length} cosa(s) no coincide(n): ${dif.slice(0, 6).map(x => `${x.clave} (${x.estado})`).join(", ")}${dif.length > 6 ? ` y ${dif.length - 6} más` : ""}.`) : "Lo que se pudo comparar coincide."} Personas que podrían ser la misma: {c.personas.posibles.length} (por confirmar); sin pareja: {c.personas.sinParejaEnA.length + c.personas.ambiguas.length} en A y {c.personas.sinParejaEnB.length} en B.</div>
           </div>); })}<YMas n={diasConVarias.length} de={30} />
       </div>}
       {tab === "historico" && <div className="card">
@@ -799,7 +799,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
           <button className="btn btn-accent" style={{ width: "100%", marginTop: 8 }} onClick={irAFacturas}>Ir a Facturas</button></div>}
         {abierto.resultado && ["propuesto", "por_revisar"].includes(abierto.doc.estado) && <>
           {abierto.resultado.envios && (() => { const e = abierto.resultado.envios, r = resumenDeEnvios(e.envios); return <div className="card" style={{ borderColor: "var(--accent)" }} aria-label="Envíos de una cosecha">
-            <div className="text-sm"><b>{e.titulo || "Envíos de una cosecha"}</b>: {r.envios} envío(s), {fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}.</div>
+            <div className="text-sm"><b>{e.titulo || "Envíos de una cosecha"}</b>: {r.envios}{enPlural(" envío(s), ", r.envios)}{fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}.</div>
             <div className="text-xs text-muted" style={{ margin: "4px 0 8px" }}>Entran como salidas de la parcela (lo que salió y a cuánto), no como gastos ni pagos. Allá dices qué parcela es cada una y se guardan.</div>
             {onIrCon ? <button className="btn btn-accent" onClick={() => { const env = e; setAbierto(null); onIrCon("salidas", { hojaDeEnvios: env }); }}>Pasarlos a Salida por báscula</button> : <div className="text-sm">Súbelo en Salida por báscula → «De un Excel».</div>}
           </div>; })()}
@@ -829,7 +829,7 @@ function ImportarDocumentos({ data, add, upd, anotar, session, onClose, onIrCon,
                 return pend.slice(0, 30).map(p => <PreguntaDeClave key={p.clave} p={p} pistas={pistasDe(p.clave, refs)} onGuardar={(c, k, q, de) => guardarClave(c, k, q, abierto.doc.id, undefined, de)} />); })()}<YMas n={pend.length} de={30} />
             </div>); })()}
           {abierto.resultado.propuestas.length > 0 && !esRayaConPagos(abierto.resultado) && <>
-            <div className="text-sm font-bold" style={{ marginTop: 6 }}>Lo que se propone ({abierto.marcadas.size} marcado(s) de {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length})</div>
+            <div className="text-sm font-bold" style={{ marginTop: 6 }}>Lo que se propone ({abierto.marcadas.size}{enPlural(" marcado(s) de ", abierto.marcadas.size)}{abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length})</div>
             {abierto.resultado.propuestas.filter(p => p.accion !== "duplicado").length > 3 && <div className="acc-row" style={{ margin: "6px 0" }}><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set(a.resultado.propuestas.filter(p => p.accion !== "duplicado").map(p => p.llave)) }))}>Marcar todos</button><button onClick={() => setAbierto(a => ({ ...a, marcadas: new Set() }))}>Quitar todos</button></div>}
             {abierto.resultado.propuestas.slice(0, 150).map((p, i) => <label key={i} className="text-sm" style={{ display: "flex", gap: 8, alignItems: "flex-start", borderTop: "1px solid var(--border-soft)", padding: "6px 0", opacity: p.accion === "duplicado" ? 0.55 : 1 }}>
               <input type="checkbox" disabled={p.accion === "duplicado"} aria-label={`Incorporar ${p.datos.concepto || p.datos.nombre || p.datos.contraparte || p.llave}`} checked={p.accion !== "duplicado" && abierto.marcadas.has(p.llave)} onChange={e => setAbierto(a => { const m = new Set(a.marcadas); e.target.checked ? m.add(p.llave) : m.delete(p.llave); return { ...a, marcadas: m }; })} />

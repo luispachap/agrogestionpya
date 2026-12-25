@@ -1,7 +1,7 @@
 // La pantalla «ElDia» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar, pedirTexto, preguntar } from "../avisar.js";
-import { unico } from "../calculos.js";
+import { unico, enPlural } from "../calculos.js";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { estaVigente, cancelarEvento } from "../eventos.js";
 import { registrarAusencia, ausenciasDe, CLASES_AUSENCIA } from "../pagos.js";
@@ -450,7 +450,7 @@ function TablaPorCortes({ data, add, upd, session, fechaInicial = null, abrirHor
         <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setHoja(null); }}>
           <div className="modal-sheet">
             <div className="card-title">Avance · {hoja.pincel.actividad} · {nombreParcela(hoja.pincel.parcelaId || hoja.pincel.beneficiaId)}</div>
-            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El avance no es un pago ni un porcentaje: dice cuánto se hizo y qué quedó pendiente.{conEse.length ? ` Lo hicieron ${conEse.length} persona(s) pintadas con este pincel.` : ""}</div>
+            <div className="text-xs text-muted" style={{ marginBottom: 8 }}>El avance no es un pago ni un porcentaje: dice cuánto se hizo y qué quedó pendiente.{conEse.length ? enPlural(` Lo [hizo|hicieron] ${conEse.length} persona(s) pintada(s) con este pincel.`) : ""}</div>
             <div style={{ display: "flex", gap: 8 }}>
               <div className="form-group" style={{ flex: 1 }}><label className="form-label" htmlFor="av-c">Cuánto se avanzó</label><input id="av-c" className="inp" type="number" inputMode="decimal" value={hoja.cantidad} onChange={e => setHoja(d => ({ ...d, cantidad: e.target.value }))} /></div>
               <div className="form-group" style={{ flex: 1 }}><label className="form-label" htmlFor="av-u">En qué</label>
@@ -609,7 +609,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
   };
   const mananaJ = sumarDias(fechaJ, 1);
   const porPasarJ = cierreJ.vigente ? tareasParaManana({ cierre: cierreJ.vigente, indicaciones: data.indicaciones || [], manana: mananaJ, quien: quienJ, cuando: new Date().toISOString(), idNuevo: k => `ind${unico()}${k}` }) : [];
-  const pasarAManana = () => { for (const t of porPasarJ) add("indicaciones", t); setDiceJ(`${porPasarJ.length} tarea(s) quedaron en el plan del ${fechaLarga(new Date(`${mananaJ}T12:00:00`))}. Se pueden cambiar en Reparto.`); };
+  const pasarAManana = () => { for (const t of porPasarJ) add("indicaciones", t); setDiceJ(enPlural(`${porPasarJ.length} tarea(s) [quedó|quedaron] en el plan del ${fechaLarga(new Date(`${mananaJ}T12:00:00`))}. Se pueden cambiar en Reparto.`)); };
 
   const [diaPlan, setDiaPlan] = useState("hoy");
   const [tocando, setTocando] = useState(null);      // { id, modo: "cambiar" | "quitar", parcelaId, hora, motivo }
@@ -867,9 +867,9 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
             </div>
             <div className="text-xs text-muted" style={{ margin: "6px 0" }}>
               {planMandado.hay
-                ? `${planMandado.cuantas} tarea(s) para ${planMandado.personas} persona(s). Al checar su entrada, cada quien ve la suya.`
+                ? enPlural(`${planMandado.cuantas} tarea(s) para ${planMandado.personas} persona(s). Al checar su entrada, cada quien ve la suya.`)
                 : `No se ha mandado nada para ${diaPlan === "hoy" ? "hoy" : "mañana"}. Para planear mañana, di «mañana» en el reparto.`}
-              {planMandado.cambiadas > 0 ? ` ${planMandado.cambiadas} cambio(s) guardado(s).` : ""}
+              {planMandado.cambiadas > 0 ? enPlural(` ${planMandado.cambiadas} cambio(s) guardado(s).`) : ""}
             </div>
             <div className="text-xs text-muted" style={{ marginBottom: 6 }}>El plan no es asistencia ni trabajo hecho: no genera pagos ni costos.</div>
             {planMandado.filas.map(f => (
@@ -934,7 +934,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
             <div className="card-title">La jornada del {fechaLarga(new Date(`${fechaJ}T12:00:00`))}{cierreJ.cerrada ? ` · cerrada (versión ${cierreJ.vigente.version})` : ""}</div>
             {jornada.cuenta.planeadas === 0
               ? <div className="text-sm text-muted">No hay tareas mandadas para este día. Se mandan en la pestaña Reparto.</div>
-              : <div className="text-sm">De {jornada.cuenta.planeadas} tarea(s) mandadas: <b>{jornada.cuenta.hechas}</b> marcadas como hechas, <b>{jornada.cuenta.enCurso + jornada.cuenta.seTrabajo}</b> con trabajo registrado sin marcar terminada y <b>{jornada.cuenta.sinHacer}</b> sin evidencia de que se hicieran.{jornada.cuenta.cambios > 0 ? ` El plan tuvo ${jornada.cuenta.cambios} cambio(s) en el día.` : ""}</div>}
+              : <div className="text-sm">De {jornada.cuenta.planeadas}{enPlural(" tarea(s) mandada(s): ", jornada.cuenta.planeadas)}<b>{jornada.cuenta.hechas}</b> {enPlural("[marcada como hecha|marcadas como hechas]", jornada.cuenta.hechas)}, <b>{jornada.cuenta.enCurso + jornada.cuenta.seTrabajo}</b> con trabajo registrado sin marcar terminada y <b>{jornada.cuenta.sinHacer}</b> sin evidencia de que se hicieran.{jornada.cuenta.cambios > 0 ? enPlural(` El plan tuvo ${jornada.cuenta.cambios} cambio(s) en el día.`) : ""}</div>}
             <div className="text-xs text-muted" style={{ marginTop: 6 }}>Esto compara lo planeado con lo registrado en el checador, en Equipos de trabajo y en los avances. No registra horas, pagos ni costos.</div>
           </div>
 
@@ -1004,7 +1004,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
           <div className="card" style={{ padding: 12 }}>
             <div className="card-title">Avances reportados ({jornada.avances.length})</div>
             {jornada.avances.length === 0 && <div className="text-sm text-muted">Nadie ha reportado avances de este día. Se reportan diciéndoselo a AgroGestión en Mensajes.</div>}
-            {jornada.avances.map(a => <div key={a.evento} className="text-sm" style={{ padding: "3px 0" }}>{a.cantidad} {a.unidad === "otra" ? a.unidadDicha || "unidades" : a.unidad}(s) de {a.actividad}{a.donde ? ` en ${a.donde}` : ""}{a.personas != null ? ` · ${a.personas} persona(s)` : ""}{a.pendiente ? " · quedó pendiente" : ""}</div>)}
+            {jornada.avances.map(a => <div key={a.evento} className="text-sm" style={{ padding: "3px 0" }}>{a.cantidad} {a.unidad === "otra" ? a.unidadDicha || "unidades" : a.unidad}(s) de {a.actividad}{a.donde ? ` en ${a.donde}` : ""}{a.personas != null ? enPlural(` · ${a.personas} persona(s)`) : ""}{a.pendiente ? " · quedó pendiente" : ""}</div>)}
           </div>
           <div className="card" style={{ padding: 12 }}>
             <div className="card-title" style={{ color: jornada.cuenta.incidenciasAbiertas ? "var(--red)" : undefined }}>Incidencias del día ({jornada.incidencias.length})</div>
@@ -1026,7 +1026,7 @@ function ElDia({ data, add, upd, session, onClose, abrirEn = null, fechaInicial 
               </>
             ) : puedeCerrarJ ? (
               <>
-                {cierreJ.reabierta && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>Reabierta por {cierreJ.reabierta.quien}: «{cierreJ.reabierta.motivo}». Ya tuvo {cierreJ.versiones} cierre(s).</div>}
+                {cierreJ.reabierta && <div className="text-xs" style={{ color: "var(--gold)", marginBottom: 6 }}>Reabierta por {cierreJ.reabierta.quien}: «{cierreJ.reabierta.motivo}». Ya tuvo {cierreJ.versiones}{enPlural(" cierre(s).", cierreJ.versiones)}</div>}
                 <div className="text-xs text-muted" style={{ marginBottom: 6 }}>Cerrar deja una foto del día: qué se planeó, qué se hizo, qué no y por qué. No cambia horas ni pagos, y lo que llegue después se verá aparte.</div>
                 <input className="inp" aria-label="Nota del cierre" placeholder="Nota del día (opcional)" value={notaJ} onChange={e => setNotaJ(e.target.value)} />
                 <button className="btn btn-accent" style={{ marginTop: 8 }} disabled={jornada.cuenta.planeadas === 0 && jornada.fueraDelPlan.length === 0 && jornada.avances.length === 0} onClick={cerrarLaJornada}>Cerrar la jornada</button>

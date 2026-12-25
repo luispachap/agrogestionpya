@@ -8,7 +8,7 @@ import { entenderPregunta, contestar as contestarPregunta, periodosDeLluvia, dec
 import { traerHistorico } from "../climaHistorico.js";
 import { dondePedirClima } from "../climaInicio.js";
 import { FUNCIONES } from "../menu.js";
-import { unico, diaCorto, fechaDicha } from "../calculos.js";
+import { unico, diaCorto, fechaDicha, enPlural } from "../calculos.js";
 import { PANTALLAS_DE } from "../menu.js";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -501,7 +501,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
         }
         const actualizado = { ...m, foto: { ...m.foto, lectura: lect, captura: { mensajes: mensajes.length, saltados: saltados.length } }, propuestas: [...(m.propuestas || []), ...nuevas], porIdentificar: nuevas.length === 0 && !(m.propuestas || []).length, platica: false };
         upd("chat", { ...actualizado, estado: estadoParaLaTabla(actualizado) });
-        setLectDice({ id: m.id, dice: `Se leyeron ${mensajes.length} mensaje(s) de la captura${saltados.length ? ` (${saltados.length} eran foto, audio o sticker)` : ""}: ${nuevas.length ? `quedaron ${nuevas.length} propuesta(s) para revisar; lo demás era plática.` : "ninguno trae algo que registrar."}${lect.presupuesto?.aviso ? ` El gasto en IA de este mes ya va en ${lect.presupuesto.pct} % de su límite.` : ""}` });
+        setLectDice({ id: m.id, dice: enPlural(`Se [leyó|leyeron] ${mensajes.length} mensaje(s) de la captura${saltados.length ? ` (${saltados.length} [era|eran] foto, audio o sticker)` : ""}: ${nuevas.length ? enPlural(`[quedó|quedaron] ${nuevas.length} propuesta(s) para revisar; lo demás era plática.`) : "ninguno trae algo que registrar."}${lect.presupuesto?.aviso ? ` El gasto en IA de este mes ya va en ${lect.presupuesto.pct} % de su límite.` : ""}`) });
         return;
       }
       const t = String(lect.transcripcion || ""), fotoLeida = { ...m.foto, lectura: lect, ...(/ferti\s?l?r?riego/i.test(t) ? { renglones: t.split(/\r?\n/) } : {}) };
@@ -829,7 +829,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
                 })}
               </div>
             ))}
-            {hilo.sinHora.length > 0 && <div className="msj-dia"><span>{hilo.sinHora.length} mensaje(s) sin hora legible: no se pudieron acomodar en ningún día.</span></div>}
+            {hilo.sinHora.length > 0 && <div className="msj-dia"><span>{hilo.sinHora.length}{enPlural(" mensaje(s) sin hora legible: no se [pudo|pudieron] acomodar en ningún día.", hilo.sinHora.length)}</span></div>}
           </div>
         </div>
         {lejos && <button className="msj-abajo" aria-label="Ir a lo más reciente" onClick={() => { pegado.current = true; bajar(); setLejos(false); }}><Ic e="⬇" /></button>}
@@ -913,7 +913,7 @@ function ChatDelRancho({ data, add, upd, session, onClose, abrir = null, onIr = 
               <div className="card-title">Lo de hoy</div>
               <div className="text-sm">{resumen.dice}</div>
               {resumen.gastado != null && <div className="text-sm mt-2">Se gastó {fmt(resumen.gastado)}.</div>}
-              {resumen.gastosSinMonto > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{resumen.gastosSinMonto} gasto(s) confirmados sin monto: ese total va corto.</div>}
+              {resumen.gastosSinMonto > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 4 }}>{resumen.gastosSinMonto}{enPlural(" gasto(s) confirmado(s) sin monto: ese total va corto.", resumen.gastosSinMonto)}</div>}
               {resumen.colgados.length > 0 && <><div className="card-title" style={{ marginTop: 12 }}>Colgados</div>{resumen.colgados.map(c => <div key={c.id} className="text-xs" style={{ padding: "3px 0" }}>{c.resumen || c.frase}</div>)}</>}
               {resumen.posiblesDuplicados.length > 0 && <><div className="card-title" style={{ marginTop: 12 }}>Puede que estén dos veces</div>{resumen.posiblesDuplicados.map((d, i) => <div key={i} className="text-xs" style={{ padding: "3px 0" }}>{d.dice}</div>)}</>}
               <button className="btn btn-outline" style={{ marginTop: 12 }} onClick={() => setHoja(null)}>Cerrar</button>

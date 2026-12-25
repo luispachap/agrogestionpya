@@ -26,7 +26,7 @@
 //  Sus pruebas están en src/almacen.test.js.
 // ============================================================
 
-import { sumarDinero, multiplicarDinero, fmt, fechaLocal } from "./calculos.js";
+import { sumarDinero, multiplicarDinero, fmt, fechaLocal, enPlural } from "./calculos.js";
 
 function num(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -154,7 +154,7 @@ export function resumenMermas({ movimientos, insumos }) {
     total, porCausa, sinSaber, cuantos: ajustes.length,
     dice: ajustes.length === 0
       ? "No hay ajustes de inventario registrados."
-      : `${ajustes.length} ajuste(s) por ${fmt(total)}.${sinSaber > 0 ? ` De eso, ${fmt(sinSaber)} está en "no se sabe" — ése es el que hay que bajar.` : ""}`,
+      : enPlural(`${ajustes.length} ajuste(s) por ${fmt(total)}.${sinSaber > 0 ? ` De eso, ${fmt(sinSaber)} está en "no se sabe" — ése es el que hay que bajar.` : ""}`),
   };
 }
 
@@ -213,7 +213,7 @@ export function loQueFaltaContar({ insumos, conteos, hoy, cadaDias = 90 }) {
     tocan: filas.filter(f => f.toca),
     nunca: filas.filter(f => f.nunca),
     dice: filas.filter(f => f.nunca).length > 0
-      ? `${filas.filter(f => f.nunca).length} insumo(s) no se han contado NUNCA. Su saldo es una suposición, no un dato.`
+      ? enPlural(`${filas.filter(f => f.nunca).length} insumo(s) no se ha(n) contado NUNCA. Su saldo es una suposición, no un dato.`)
       : `Todos los insumos se han contado alguna vez.`,
   };
 }
@@ -274,7 +274,7 @@ export function loQueEntroCuesta(entradas) {
     completo: sinCosto.length === 0,
     dice: sinCosto.length === 0
       ? null
-      : `${sinCosto.length} entrada(s) a la bodega no tienen costo capturado, así que este total va corto. No es que hayan costado cero.`,
+      : enPlural(`${sinCosto.length} entrada(s) a la bodega no tiene(n) costo capturado, así que este total va corto. No es que haya(n) costado cero.`),
   };
 }
 

@@ -96,7 +96,7 @@ with sync_playwright() as p:
     caso("mandar la captura no la lee sola (la lectura pagada se pide)", pedidos == [], pedidos)
     A.get_by_role("button", name="Es captura de un chat: leer sus mensajes").last.click(); A.wait_for_timeout(1500); foto(A, "03-captura")
     tx = plano(A.locator("body").inner_text())
-    caso("se pide leerla como chat, y dice cuántos mensajes leyó y cuántas propuestas quedaron", pedidos == ["conversacion"] and "Se leyeron 2 mensaje(s) de la captura (1 eran foto, audio o sticker): quedaron 1 propuesta(s)" in tx, (pedidos, tx[-700:]))
+    caso("se pide leerla como chat, y dice cuántos mensajes leyó y cuántas propuestas quedaron", pedidos == ["conversacion"] and "Se leyeron 2 mensajes de la captura (1 era foto, audio o sticker): quedó 1 propuesta" in tx, (pedidos, tx[-700:]))
     m = [x for x in datos(A)["chat"] if x.get("foto") and x["propuestas"]][-1]; pr = m["propuestas"][0]
     caso("la propuesta es el diésel, con quién lo dijo en el grupo y cuándo; el saludo no generó nada", len(m["propuestas"]) == 1 and pr["tipo"] == "gasto" and pr["monto"] == 560 and pr["delGrupo"]["quien"] == "Chuy Rancho" and pr["delGrupo"]["fecha"] == "2026-11-22", m["propuestas"])
     caso("la propuesta dice quién lo dijo en el grupo y a qué hora", "Lo dijo Chuy Rancho en el grupo el 22 nov 2026 a las 18:40" in tx, tx[-700:])

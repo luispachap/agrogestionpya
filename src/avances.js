@@ -17,7 +17,7 @@
 //  · Lo que quedó pendiente se conserva como se dijo, para planear lo de mañana.
 //  · Una sugerencia dice en qué se basa; sin datos suficientes, lo dice.
 // ============================================================
-import { fechaDicha } from "./calculos.js";
+import { fechaDicha, enPlural } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 
 export const T_AVANCE = "avance_trabajo";
@@ -73,15 +73,15 @@ export function sugerenciasDeContinuidad(eventos = [], hoy, parcelas = []) {
   for (const a of todos) ultimo.set(`${a.parcelaId}|${a.actividad}`, a);
   return [...ultimo.values()].filter(a => a.pendiente).map(a => {
     const parcela = parcelas.find(p => p.id === a.parcelaId)?.nombre || "esa parcela", u = (n) => decirUnidad(a.unidad, n, a.unidadDicha);
-    const base = `El ${fechaDicha(a.dia)}${a.personas ? ` trabajaron ${a.personas} persona(s)` : ""} en ${a.actividad} en ${parcela}: avanzaron ${a.cantidad} ${u(a.cantidad)} y quedó pendiente${a.pendiente.cantidad ? ` ${a.pendiente.cantidad} ${decirUnidad(a.pendiente.unidad, a.pendiente.cantidad, a.unidadDicha)}` : ""}${a.pendiente.texto ? ` («${a.pendiente.texto}»)` : ""}.`;
+    const base = `El ${fechaDicha(a.dia)}${a.personas ? enPlural(` [trabajó|trabajaron] ${a.personas} persona(s)`) : ""} en ${a.actividad} en ${parcela}: avanzaron ${a.cantidad} ${u(a.cantidad)} y quedó pendiente${a.pendiente.cantidad ? ` ${a.pendiente.cantidad} ${decirUnidad(a.pendiente.unidad, a.pendiente.cantidad, a.unidadDicha)}` : ""}${a.pendiente.texto ? ` («${a.pendiente.texto}»)` : ""}.`;
     // ¿Cuánta gente? Sólo con el mismo trabajo, en la misma parcela y unidad, medido con gente al menos tres veces, y con lo pendiente dicho en número.
     const iguales = todos.filter(x => x.parcelaId === a.parcelaId && x.actividad === a.actividad && x.unidad === a.unidad && x.personas > 0);
     let estimacion = null, sinEstimar = "";
     if (!a.pendiente.cantidad) sinEstimar = "No se dijo cuánto quedó pendiente, así que no se puede calcular cuánta gente hace falta.";
     else if (a.pendiente.unidad !== a.unidad) sinEstimar = "Lo pendiente se dijo en otra unidad que el avance: no se comparan.";
-    else if (iguales.length < MINIMO_PARA_ESTIMAR) sinEstimar = `Sólo hay ${iguales.length} registro(s) de este trabajo con número de personas; hacen falta ${MINIMO_PARA_ESTIMAR} para estimar.`;
+    else if (iguales.length < MINIMO_PARA_ESTIMAR) sinEstimar = enPlural(`Sólo hay ${iguales.length} registro(s) de este trabajo con número de personas; hacen falta ${MINIMO_PARA_ESTIMAR} para estimar.`);
     else { const ritmo = mediana(iguales.map(x => x.cantidad / x.personas)); estimacion = { personas: Math.max(1, Math.ceil(a.pendiente.cantidad / ritmo)), ritmo: Math.round(ritmo * 100) / 100, registros: iguales.length,
-      dice: `Para terminar en un día harían falta alrededor de ${Math.max(1, Math.ceil(a.pendiente.cantidad / ritmo))} persona(s), si rinden como en los ${iguales.length} registros anteriores (${Math.round(ritmo * 100) / 100} ${u(2)} por persona al día). Es una cuenta gruesa: las unidades no son todas iguales.` }; }
+      dice: enPlural(`Para terminar en un día harían falta alrededor de ${Math.max(1, Math.ceil(a.pendiente.cantidad / ritmo))} persona(s), si rinden como en los ${iguales.length} registros anteriores (${Math.round(ritmo * 100) / 100} ${u(2)} por persona al día). Es una cuenta gruesa: las unidades no son todas iguales.`) }; }
     return { parcelaId: a.parcelaId, actividad: a.actividad, dice: `${base} Conviene considerar gente para continuar.`, seBasaEn: [a.evento, ...(estimacion ? iguales.map(x => x.evento) : [])].filter((x, i, l) => l.indexOf(x) === i), estimacion, sinEstimar };
   });
 }

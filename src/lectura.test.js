@@ -410,7 +410,7 @@ test("los_renglones_sin_cantidad_no_entran_solos_al_almacen_y_se_dice", () => {
   assert.equal(r.sirven.length, 1);
   assert.equal(r.sirven[0].concepto, "UREA 46-00-00");
   assert.equal(r.fuera, 1);
-  assert.ok(r.porque.includes("no traen cantidad"));
+  assert.ok(r.porque.includes("no trae cantidad"));
 });
 
 /* ════════════ LO QUE ENTRA AL ALMACÉN ════════════ */

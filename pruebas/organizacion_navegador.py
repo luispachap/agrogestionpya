@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Crear la estructura provisional").click(); pg.wait_for_timeout(500)
     us = pg.locator(".org-unidad"); textos = [plano(u.inner_text()) for u in us.all()]
     caso("nacen las cuatro unidades de arranque, todas «por validar»", us.count() == 4 and [x.split(" | ")[0] for x in textos] == ["Dirección", "Operaciones agrícolas generales", "Operaciones agronómicas", "Riegos"] and all("Por validar" in x for x in textos), textos)
-    caso("sin responsables y sin personas: nadie quedó asignado a nada", all("Sin responsable" in x and "0 persona(s)" in x for x in textos) and "Lo que falta decir (4)" in pg.locator(".organizacion").inner_text(), textos[0])
+    caso("sin responsables y sin personas: nadie quedó asignado a nada", all("Sin responsable" in x and "0 personas" in x for x in textos) and "Lo que falta decir (4)" in pg.locator(".organizacion").inner_text(), textos[0])
     d = datos(pg)
     caso("sólo se guardaron unidades: ni un responsable ni una persona", [e["tipo"] for e in d["ev"]] == ["org_unidad"] * 4 and not any("persona" in e["datos"] for e in d["ev"]), [e["tipo"] for e in d["ev"]])
     caso("y ya no se ofrece crearla otra vez", pg.get_by_role("button", name="Crear la estructura provisional").count() == 0)
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     orden_hoy = [u.locator("b").first.inner_text() for u in pg.locator(".org-unidad").all()]
     pg.get_by_label("Fecha de la organización").fill(MANANA); pg.wait_for_timeout(400)
     orden_man = [u.locator("b").first.inner_text() for u in pg.locator(".org-unidad").all()]; t = plano(unidad(pg, "Riegos").inner_text())
-    caso("la organización de hoy no cambió; la de mañana ya tiene a Riegos bajo la otra área y con el responsable nuevo", orden_hoy == ["Dirección", "Operaciones agrícolas generales", "Operaciones agronómicas", "Riegos"] and orden_man == ["Dirección", "Operaciones agrícolas generales", "Riegos", "Operaciones agronómicas"] and "Responde: ENCARGADO DE PRUEBA" in t and "1 persona(s)" in t, [orden_hoy, orden_man, t])
+    caso("la organización de hoy no cambió; la de mañana ya tiene a Riegos bajo la otra área y con el responsable nuevo", orden_hoy == ["Dirección", "Operaciones agrícolas generales", "Operaciones agronómicas", "Riegos"] and orden_man == ["Dirección", "Operaciones agrícolas generales", "Riegos", "Operaciones agronómicas"] and "Responde: ENCARGADO DE PRUEBA" in t and "1 persona" in t, [orden_hoy, orden_man, t])
     caso("viendo otro día se avisa que no es hoy", "no la de hoy" in pg.locator(".organizacion").inner_text())
     pg.get_by_role("button", name="Historial").click(); pg.wait_for_timeout(300); h = plano(pg.locator(".organizacion").inner_text())
     caso("el historial dice qué cambió, desde cuándo, quién y por qué", "Riegos pasó a depender de Operaciones agrícolas generales (antes, de Operaciones agronómicas)" in h and "«Riegos se coordina con campo»" in h and "ENCARGADO DE PRUEBA quedó como responsable de Riegos, en lugar de AGRONOMO DE PRUEBA" in h and "«El agrónomo pasa a otra área»" in h and f"Vale desde el {dicha(MANANA)}" in h, h[:700])

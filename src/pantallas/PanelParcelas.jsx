@@ -3,7 +3,7 @@
 import { avisar, preguntar } from "../avisar.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha, EN_DESCANSO } from "../calculos";
+import { fmtN, estaCritico, periodoCorto, fechaCorta, fechaDicha, EN_DESCANSO, enPlural } from "../calculos";
 import { ultimoCicloPorParcela } from "../porCiclo.js";
 import { cultivoDelCatalogo } from "../acomodoRaya.js";
 import { siembraDeRaya, naceDeLaRaya } from "../siembras.js";
@@ -170,9 +170,9 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                 {(() => {
                   const causas = [];
                   const incPend = (data.incidencias || []).filter(i => i.estado === "pendiente");
-                  if (incPend.length) causas.push(`Hay ${incPend.length} incidencia(s) sin resolver que pueden estar frenando el trabajo`);
+                  if (incPend.length) causas.push(enPlural(`Hay ${incPend.length} incidencia(s) sin resolver que puede(n) estar frenando el trabajo`));
                   const stockBajo = (data.inventario || []).filter(estaCritico);
-                  if (stockBajo.length) causas.push(`${stockBajo.length} insumo(s) con stock crítico — puede faltar material`);
+                  if (stockBajo.length) causas.push(enPlural(`${stockBajo.length} insumo(s) casi acabado(s) — puede faltar material`));
                   const ultimaAct = pr.etapas.reduce((acc, e) => Math.max(acc, e.nActs), 0);
                   if (ultimaAct === 0) causas.push("No hay actividades registradas en este ciclo — quizá no se están capturando");
                   if (r && r.avancePresupuesto > 100) causas.push("El presupuesto ya se excedió — puede haber faltado recurso");
@@ -271,7 +271,7 @@ function PanelParcelas({ data, add, upd, del, session, onClose, onNav, onIrCon, 
                 {pr.totalEtapas > 0 && <div style={{ textAlign: "right" }}>
                   <div className="font-syne font-bold text-accent" style={{ fontSize: 16 }}>{Math.round(pr.avanceGeneral)}%</div>
                   {pr.atrasadas > 0
-                    ? <div className="text-xs" style={{ color: "var(--gold)" }}>{pr.atrasadas} atraso(s)</div>
+                    ? <div className="text-xs" style={{ color: "var(--gold)" }}>{pr.atrasadas}{enPlural(" atraso(s)", pr.atrasadas)}</div>
                     : <div className="text-xs" style={{ color: "var(--safe)" }}>A tiempo</div>}
                 </div>}
               </div>

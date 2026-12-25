@@ -1,6 +1,6 @@
 // La pantalla «EncargadoCaja» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
-import { unico, fechaDicha } from "../calculos.js";
+import { unico, fechaDicha, enPlural } from "../calculos.js";
 import { useState } from "react";
 import { CLASES_DE_SALIDA, ORDEN_DE_CLASES, nombreDeClase, claseDeSalida, revisarSalida, egresoDeCaja, estadoDeSalida, pendientesDeCaja, eventosParaLigar, revisarLiga, saldoDeCaja } from "../caja.js";
 import { Ic } from "../icons.jsx";
@@ -150,8 +150,8 @@ function EncargadoCaja({ data, add, upd, del, cancelar, reactivar, session }) {
         {aviso && <div className="card" role="alert" style={{ borderColor: "var(--red)", color: "var(--red)" }}>{aviso}</div>}
         {(pend.porClasificar.length > 0 || pend.porLigar.length > 0) && <div className="card" style={{ borderColor: "var(--gold)" }}>
           <div className="card-title">Por resolver</div>
-          {pend.porClasificar.length > 0 && <div className="text-sm">{pend.porClasificar.length} salida(s) por <b>{fmt(pend.montoPorClasificar)}</b> que nadie ha dicho qué fueron. El dinero ya salió y está en el flujo de efectivo; no están en los resultados hasta que alguien lo diga.</div>}
-          {pend.porLigar.length > 0 && <div className="text-sm" style={{ marginTop: 4 }}>{pend.porLigar.length} salida(s) por <b>{fmt(pend.montoPorLigar)}</b> anotadas como préstamo o pago a un trabajador y sin ligar a su registro. Si ese préstamo o ese pago ya está registrado, líguenlo aquí abajo para que no se cuente dos veces.</div>}
+          {pend.porClasificar.length > 0 && <div className="text-sm">{pend.porClasificar.length}{enPlural(" salida(s) por ", pend.porClasificar.length)}<b>{fmt(pend.montoPorClasificar)}</b> que nadie ha dicho qué fueron. El dinero ya salió y está en el flujo de efectivo; no están en los resultados hasta que alguien lo diga.</div>}
+          {pend.porLigar.length > 0 && <div className="text-sm" style={{ marginTop: 4 }}>{pend.porLigar.length}{enPlural(" salida(s) por ", pend.porLigar.length)}<b>{fmt(pend.montoPorLigar)}</b> anotadas como préstamo o pago a un trabajador y sin ligar a su registro. Si ese préstamo o ese pago ya está registrado, líguenlo aquí abajo para que no se cuente dos veces.</div>}
         </div>}
         <div className="card">
           <div className="card-title">Movimientos de caja</div>

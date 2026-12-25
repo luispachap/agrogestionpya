@@ -11,7 +11,7 @@
 // Cada propuesta dice su PORQUÉ con los datos en que se basa. No manda a nadie, no crea tareas ni costos: el encargado
 // decide y reparte. Lo que no se sabe (sin fecha de siembra, sin frecuencia de riego) se dice, no se supone.
 import { riegoNecesario, alertasDelClima } from "./clima.js";
-import { sumarDias } from "./calculos.js";
+import { sumarDias, enPlural } from "./calculos.js";
 
 const dias = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const sinAcentos = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -37,7 +37,7 @@ export function propuestasParaManana({ parcelas = [], siembras = [], cultivos = 
     // Etapas
     for (const e of c.fenologia || []) {
       const ini = Number(e.diaInicio);
-      if (Number.isFinite(ini) && ini >= d && ini - d <= 3) sale.push({ id: `etapa:${p.id}:${e.etapa}`, tipo: "etapa", parcelaId: p.id, parcela: p.nombre, que: `Entra a ${e.etapa}`, porque: ini === d ? `Mañana cumple ${d} días de sembrado: empieza ${e.etapa}.` : `En ${ini - d} día(s) cumple ${ini} días de sembrado: empieza ${e.etapa}.`, informativa: true });
+      if (Number.isFinite(ini) && ini >= d && ini - d <= 3) sale.push({ id: `etapa:${p.id}:${e.etapa}`, tipo: "etapa", parcelaId: p.id, parcela: p.nombre, que: `Entra a ${e.etapa}`, porque: ini === d ? `Mañana cumple ${d} días de sembrado: empieza ${e.etapa}.` : enPlural(`En ${ini - d} día(s) cumple ${ini} días de sembrado: empieza ${e.etapa}.`), informativa: true });
     }
     // Plan del cultivo (lo escribe Fito una vez)
     for (const x of c.plan || []) {

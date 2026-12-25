@@ -36,7 +36,7 @@
 //  Sus pruebas están en src/socios.test.js.
 // ============================================================
 
-import { aCentavos, sumarDinero, fmt, vivos } from "./calculos.js";
+import { aCentavos, sumarDinero, fmt, vivos, enPlural } from "./calculos.js";
 import { esFiado, recibioDinero } from "./deudas.js";
 
 /* ════════════ TITULARES Y BOLSAS ════════════ */
@@ -151,7 +151,7 @@ export function libroDelRancho({ ingresos, egresos }) {
     // El total NUNCA se enseña solo. Esta frase va pegada a él.
     sobreQue: sinDecidir.length === 0
       ? `Sobre todos los movimientos marcados. Quedaron fuera ${fmt(sumarDinero(suma(i.personal), suma(e.personal)))} de gastos personales.`
-      : `OJO: hay ${sinDecidir.length} movimiento(s) por ${fmt(suma(sinDecidir))} que nadie ha marcado como del rancho o personal. Esta utilidad está calculada SIN ellos, así que puede cambiar.`,
+      : enPlural(`OJO: hay ${sinDecidir.length} movimiento(s) por ${fmt(suma(sinDecidir))} que nadie ha marcado como del rancho o personal. Esta utilidad está calculada SIN ellos, así que puede cambiar.`),
     completo: sinDecidir.length === 0,
   };
 }
@@ -314,6 +314,6 @@ export function comprobantesPorTitular({ egresos, titulares }) {
     // es que nadie sepa que existe.
     dice: sinComprobante.length === 0
       ? "Todos los gastos del rancho tienen comprobante fiscal."
-      : `${sinComprobante.length} gasto(s) del rancho por ${fmt(montoSin)} no tienen comprobante fiscal. No son deducibles — y saber cuánto se va así al año es información que cambia decisiones.`,
+      : enPlural(`${sinComprobante.length} gasto(s) del rancho por ${fmt(montoSin)} no tiene(n) comprobante fiscal. No [es deducible|son deducibles] — y saber cuánto se va así al año es información que cambia decisiones.`),
   };
 }

@@ -13,7 +13,7 @@
 //   · Lo de dinero que alguien canceló sigue cancelado aunque otro lo haya corregido después sin saberlo (`unirCancelado`), y si dos
 //     personas le cambiaron datos distintos quedan los dos (`unirCampos`, campos.js).
 // ════════════════════════════════════════════════════════════════════════
-import { ganaAlSincronizar, UNIONES_DE_REGISTROS, volvioPorUnAbono, estaCancelado } from "./calculos.js";
+import { ganaAlSincronizar, UNIONES_DE_REGISTROS, volvioPorUnAbono, estaCancelado, enPlural } from "./calculos.js";
 import { reactivado, POR_LA_OTRA } from "./deudas.js";
 
 // Tablas donde dos versiones del mismo registro no se escogen: se UNEN, porque cada una puede traer algo que la otra
@@ -128,11 +128,11 @@ export function planDeSubida({ nubeConfigurada, enLinea, hayCuenta, pendientes }
   const n = pendientes || 0;
   if (!nubeConfigurada) return { subir: false, motivo: "sin_nube", dice: "" };
   if (n === 0) return { subir: false, motivo: "nada", dice: "" };
-  if (!enLinea) return { subir: false, motivo: "sin_senal", dice: `${n} captura(s) esperando señal para subir.` };
+  if (!enLinea) return { subir: false, motivo: "sin_senal", dice: enPlural(`${n} captura(s) esperando señal para subir.`) };
   if (!hayCuenta) {
     return {
       subir: false, motivo: "sin_cuenta",
-      dice: `${n} captura(s) guardada(s) en este teléfono SIN subir: ninguna cuenta está ligada aquí. Suben solas cuando un encargado entre con su cuenta.`,
+      dice: enPlural(`${n} captura(s) guardada(s) en este teléfono SIN subir: ninguna cuenta está ligada aquí. [Sube sola|Suben solas] cuando un encargado entre con su cuenta.`),
     };
   }
   return { subir: true, motivo: "", dice: "" };

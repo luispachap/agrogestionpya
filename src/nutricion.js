@@ -14,7 +14,7 @@
 // bultos. Un producto sin composición no vale cero: sale aparte, «no se sabe cuánto aportó».
 // No lleva precios ni mueve dinero: ningún módulo de dinero lo lee (hay prueba).
 import { nuevoEvento, vigentes } from "./eventos.js";
-import { estaCancelado, fechaDicha } from "./calculos.js";
+import { estaCancelado, fechaDicha, enPlural } from "./calculos.js";
 
 export const T_COMPOSICION = "nutri_composicion", T_META = "nutri_meta", T_ANALISIS = "nutri_analisis", T_ORDEN = "nutri_orden";
 
@@ -277,7 +277,7 @@ export function textoDeCompra(orden, compra) {
   const lineas = [`Pedido de la semana del ${fechaDicha(orden.semana)}`];
   for (const g of compra.grupos) {
     lineas.push("", g.nombre.toUpperCase());
-    for (const p of g.productos) if (p.falta > 0) lineas.push(`· ${p.nombre}: ${p.bultos !== null ? `${p.bultos} bulto(s) de ${p.bultoKg} kg` : `${p.falta} ${p.unidad}`}`);
+    for (const p of g.productos) if (p.falta > 0) lineas.push(`· ${p.nombre}: ${p.bultos !== null ? enPlural(`${p.bultos} bulto(s) de ${p.bultoKg} kg`) : `${p.falta} ${p.unidad}`}`);
   }
   return lineas.filter((l, i, a) => !(l === "" && a[i + 1] === undefined)).join("\n");
 }

@@ -4,7 +4,7 @@
 import { pedirTexto } from "../avisar.js";
 import { useEffect, useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
-import { fmt, fmtN, fechaDicha } from "../calculos.js";
+import { fmt, fmtN, fechaDicha, enPlural } from "../calculos.js";
 import { cultivoDeLaCosecha } from "../ciclos.js";
 import { today, quienDe, Foto, BuscarEnLista, siembraEnFecha } from "../piezas.jsx";
 import { rotuloDeParcela, coincide, enUso } from "../facilidad.js";
@@ -98,7 +98,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
     let n = 0; for (const c of propuestaHoja.cambian) { const ev = (data.eventos || []).find(e => e.id === c.salida.id); if (!ev) continue;
       const r = corregirEvento(ev, { datos: c.datos }, { motivo: "Lo dice la hoja de envíos que se volvió a subir", quien: quienDe(session), cuando: new Date().toISOString() }); if (!r.ok) { setDice(r.dice); return; }
       upd("eventos", r.anterior); add("eventos", r.nuevo); n++; }
-    setDice(""); setHecho(`Quedaron como dice la hoja ${n} envío(s).`);
+    setDice(""); setHecho(enPlural(`Quedaron como dice la hoja ${n} envío(s).`));
   };
   const meterHoja = () => {
     if (!cultivoHoja) { setDice("Falta decir de qué cultivo son los envíos."); return; }
@@ -110,7 +110,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
     }
     let has = 0;
     for (const h of hoja.hectareas) { const id = parcelaDe[llaveP(h.parcela)], pa = parcela(id); if (id && haSi[llaveP(h.parcela)] && pa) { upd("parcelas", { ...pa, hectareas: h.ha, superficieDe: "hoja de envíos", superficieAntes: pa.hectareas ?? null }); has++; } }
-    setHecho(`Entraron ${n} envío(s) como salidas${has ? ` y se pusieron las hectáreas de ${has} parcela(s)` : ""}. Los que traen precio ya cuentan como venta del rancho; no se creó ningún cobro.`); setDice(""); setHoja(null); setTab("lista");
+    setHecho(enPlural(`[Entró|Entraron] ${n} envío(s) como [salida|salidas]${has ? enPlural(` y se pusieron las hectáreas de ${has} parcela(s)`) : ""}. Los que traen precio ya cuentan como venta del rancho; no se creó ningún cobro.`)); setDice(""); setHoja(null); setTab("lista");
   };
 
   /* ── El cobro de una salida: un ingreso ligado. Es dinero que entra; la venta ya contó el día que salió ── */
@@ -194,7 +194,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
           <input type="file" accept=".xlsx,.xls" aria-label="Escoger el Excel de envíos" onChange={e => { const fl = e.target.files?.[0]; e.target.value = ""; if (fl) abrirHoja(fl); }} />
           {dice && !hoja && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginTop: 8 }}>{dice}</div>}
           {hoja && (() => { const r = resumenDeEnvios(hoja.envios); return <div style={{ marginTop: 10 }}>
-            <div className="text-sm"><b>{hoja.titulo || "Envíos"}</b>: {r.envios} envío(s), {fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}{r.sinPrecioKg ? ` · ${fmtN(r.sinPrecioKg)} kg sin precio` : ""}.</div>
+            <div className="text-sm"><b>{hoja.titulo || "Envíos"}</b>: {r.envios}{enPlural(" envío(s), ", r.envios)}{fmtN(r.kg)} kg{r.importe ? `, ${fmt(r.importe)}` : ""}{r.sinPrecioKg ? ` · ${fmtN(r.sinPrecioKg)} kg sin precio` : ""}.</div>
             <div className="form-group" style={{ marginTop: 8 }}><label className="form-label">¿De qué cultivo son?</label>
               <select className="inp" aria-label="Cultivo de los envíos" value={cultivoHoja} onChange={e => setCultivoHoja(e.target.value)}><option value="">Escoger…</option>{(data.cultivos || []).map(c => <option key={c.id || c.nombre}>{c.nombre}</option>)}</select></div>
             <div className="card-title" style={{ marginTop: 8 }}>¿Qué parcela es cada una?</div>
@@ -207,7 +207,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
               <LoQueHaDado data={data} add={add} upd={upd} session={session} pagos={hoja.pagos} ventas={ventas} cultivo={cultivoHoja} enviado={(c) => resumenDeEnvios(hoja.envios.filter(x => x.cliente === c)).importe} />
               {propuestaHoja.listas.length > 0 && [...new Set(hoja.pagos.map(q => q.cliente))].map(c => <label key={c} className="text-xs" style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}><input type="checkbox" aria-label={`Envíos de ${c} contra lo adelantado`} checked={!!contraAdelanto[c]} onChange={e => setContraAdelanto(x => ({ ...x, [c]: e.target.checked }))} />Los envíos a {c} son contra lo que ya había dado (se anota en cada salida, y se le bajan a su deuda)</label>)}
             </div>}
-            {propuestaHoja.yaEstan.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{propuestaHoja.yaEstan.length} envío(s) ya estaban: no se repiten.</div>}
+            {propuestaHoja.yaEstan.length > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>{propuestaHoja.yaEstan.length}{enPlural(" envío(s) ya estaba(n): no se repite(n).", propuestaHoja.yaEstan.length)}</div>}
             {propuestaHoja.cambian.length > 0 && <div className="card" aria-label="Lo que cambió en la hoja" style={{ marginTop: 8, borderColor: "var(--gold)" }}>
               <div className="text-sm font-bold">{propuestaHoja.cambian.length === 1 ? "Un envío que ya estaba dice" : `${propuestaHoja.cambian.length} envíos que ya estaban dicen`} otra cosa en esta hoja</div>
               {propuestaHoja.cambian.map(c => <div key={c.salida.id} className="text-sm" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}><div className="flex-b" style={{ gap: 8 }}><span style={{ minWidth: 0 }}>{c.envio.parcela} · {fechaDicha(c.salida.fecha)}</span><b>{c.salida.importe != null ? fmt(c.salida.importe) : "sin precio"} → {c.importe != null ? fmt(c.importe) : "sin precio"}</b></div>
@@ -215,10 +215,10 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
               <button className="btn btn-outline btn-sm" style={{ marginTop: 6 }} onClick={ponerLoDeLaHoja}>Ponerlos como dice la hoja</button>
               <div className="text-xs text-muted" style={{ marginTop: 4 }}>Queda guardado cómo estaban. Lo ya cobrado y lo que se le bajó a una deuda sigue siendo de ese envío.</div>
             </div>}
-            {propuestaHoja.sinParcela.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{propuestaHoja.sinParcela.length} envío(s) se quedan fuera hasta decir su parcela.</div>}
-            {hoja.descartadas.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{hoja.descartadas.length} renglón(es) no se pudieron leer y no entran.</div>}
+            {propuestaHoja.sinParcela.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{propuestaHoja.sinParcela.length}{enPlural(" envío(s) se queda(n) fuera hasta decir su parcela.", propuestaHoja.sinParcela.length)}</div>}
+            {hoja.descartadas.length > 0 && <div className="text-xs" style={{ color: "var(--gold)", marginTop: 6 }}>{hoja.descartadas.length}{enPlural(" renglón(es) no se [pudo|pudieron] leer y no entra(n).", hoja.descartadas.length)}</div>}
             {dice && <div className="text-sm" role="alert" style={{ color: "var(--red)", marginTop: 6 }}>{dice}</div>}
-            <button className="btn btn-accent" style={{ marginTop: 10 }} disabled={!propuestaHoja.listas.length} onClick={meterHoja}>Meter {propuestaHoja.listas.length} envío(s)</button>
+            <button className="btn btn-accent" style={{ marginTop: 10 }} disabled={!propuestaHoja.listas.length} onClick={meterHoja}>Meter {propuestaHoja.listas.length}{enPlural(" envío(s)", propuestaHoja.listas.length)}</button>
           </div>; })()}
         </div>}
 
@@ -229,7 +229,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
             <div className="text-sm">{s.sinBascula ? "Peso dicho (sin báscula)" : "Báscula"}: <b>{s.neto === null ? "no cuadra" : `${fmtN(s.neto)} kg`}</b>{s.cliente ? ` · ${s.cliente}` : ""}{s.importe !== null ? ` · ${fmt(s.importe)}` : ""}</div>
             <div className="text-xs text-muted">{s.categorias.map(c => `${c.categoria} ${fmtN(c.kg)} kg${c.precioKg ? ` a ${fmt(c.precioKg)}` : ""}`).join(" · ") || "Sin clasificar"}{s.sinClasificar > 0 ? ` · sin clasificar ${fmtN(s.sinClasificar)} kg` : ""}</div>
             {s.nota && <div className="text-xs text-muted">{s.nota}</div>}
-            <div className="text-xs text-muted">{s.sinBascula ? "pesado por bultos" : `${s.tickets}/${s.pesadas} ticket(s) con foto`} · {s.verifico ? `verificó ${s.verifico.nombre}` : "no se dijo quién verificó"}</div>
+            <div className="text-xs text-muted">{s.sinBascula ? "pesado por bultos" : enPlural(`${s.tickets}/${s.pesadas} ticket(s) con foto`)} · {s.verifico ? `verificó ${s.verifico.nombre}` : "no se dijo quién verificó"}</div>
             {s.pactado && <div className="text-xs" style={{ color: s.pactado.otrasKg > 0 ? "var(--gold)" : undefined }}>Pactado: {s.pactado.categoria}{s.pactado.precioKg ? ` a ${fmt(s.pactado.precioKg)}/kg` : ""} · entregado de eso {fmtN(s.pactado.entregadoKg)} kg{s.pactado.otrasKg > 0 ? ` · de otra categoría ${fmtN(s.pactado.otrasKg)} kg` : ""}</div>}
             {(() => { const x = cuentaDe.get(s.id); if (!x || x.venta == null) return null; return <div className="text-xs" style={{ marginTop: 2, color: x.falta > 0 ? "var(--gold)" : "var(--muted)" }}>
               {x.contraAdelanto ? "Es venta; no trajo dinero: el cliente ya lo había adelantado." : x.falta > 0 ? `${x.cobrado > 0 ? `Cobrado ${fmt(x.cobrado)} · ` : ""}falta cobrar ${fmt(x.falta)}` : `Cobrado ${fmt(x.cobrado)}.`}</div>; })()}
@@ -244,7 +244,7 @@ function SalidasBascula({ data, add, upd, anotar, session, onClose, hojaInicial 
         {tab === "numeros" && <div className="card" aria-label="Por categoría">
           {cultivosConSalida.length > 1 && <select className="inp" aria-label="Cultivo a ver" value={cultivoVer || cultivosConSalida[0]} onChange={e => setCultivoVer(e.target.value)} style={{ marginBottom: 8 }}>{cultivosConSalida.map(c => <option key={c}>{c}</option>)}</select>}
           {!est.salidas ? <div className="text-sm text-muted">Todavía no hay salidas por báscula.</div> : <>
-            <div className="card-title">{cultivoVer || cultivosConSalida[0]}: {fmtN(est.totalKg)} kg en {est.salidas} salida(s)</div>
+            <div className="card-title">{cultivoVer || cultivosConSalida[0]}: {fmtN(est.totalKg)} kg en {est.salidas}{enPlural(" salida(s)", est.salidas)}</div>
             {est.filas.map(r => <div key={r.categoria} className="flex-b" style={{ padding: "6px 0", borderTop: "1px solid var(--border)" }}>
               <span className="text-sm"><b>{r.categoria}</b><div className="text-xs text-muted">{fmtN(r.kg)} kg · {r.pct} %</div></span>
               <span className="text-sm" style={{ textAlign: "right" }}>{r.precioPromedio !== null ? <>promedio <b>{fmt(r.precioPromedio)}/kg</b></> : "sin precio"}{r.kgSinPrecio > 0 && r.precioPromedio !== null ? <div className="text-xs text-muted">{fmtN(r.kgSinPrecio)} kg sin precio</div> : null}</span>

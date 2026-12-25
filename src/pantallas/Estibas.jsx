@@ -407,7 +407,7 @@ function Estibas({ data, add, upd, session, onClose }) {
             ) : (
               <>
                 <div className="form-group">
-                  <label className="form-label">🔗 ¿De qué estiba(s) de {(FASES_ESTIBA[faseOrigen] || {}).nombre.toLowerCase()} viene?</label>
+                  <label className="form-label">🔗 ¿De qué estiba o estibas de {(FASES_ESTIBA[faseOrigen] || {}).nombre.toLowerCase()} viene?</label>
                   {origenesPosibles.length === 0 && <div className="text-xs text-muted">No hay estibas activas de {faseOrigen}. Crea primero esas.</div>}
                   {origenesPosibles.map(e => {
                     const elegido = consumos[e.id] != null;

@@ -20,7 +20,7 @@
 //  Sus pruebas están en src/lectura.test.js.
 // ============================================================
 
-import { aCentavos, aPesos, estaCancelado, diaCorto, fechaDicha } from "./calculos.js";
+import { aCentavos, aPesos, estaCancelado, diaCorto, fechaDicha, enPlural } from "./calculos.js";
 
 /* ════════════ TEXTO ════════════ */
 
@@ -409,7 +409,7 @@ export function criteriosCoincidencia(a, b, { toleranciaDias = 5 } = {}) {
   }
   if (a?.fecha && b?.fecha) {
     const d = Math.abs(Math.round((new Date(a.fecha + "T00:00:00") - new Date(b.fecha + "T00:00:00")) / 86400000));
-    criterios.push({ ok: d <= toleranciaDias, dice: d === 0 ? "mismo día" : `${d} día(s) de diferencia` });
+    criterios.push({ ok: d <= toleranciaDias, dice: d === 0 ? "mismo día" : enPlural(`${d} día(s) de diferencia`) });
   }
   return {
     criterios,
@@ -467,10 +467,10 @@ export function avisoDeParecidos(hallados) {
   const seguro = hallados.find(h => h.seguro);
   const egresos = hallados.filter(h => h.donde === "egreso").length;
   const papeles = hallados.filter(h => h.donde === "papel").length;
-  const que = [egresos ? `${egresos} egreso(s) ya registrado(s)` : "", papeles ? `${papeles} papel(es) en el buzón` : ""].filter(Boolean).join(" y ");
+  const que = [egresos ? enPlural(`${egresos} egreso(s) ya registrado(s)`) : "", papeles ? enPlural(`${papeles} papel(es) en el buzón`) : ""].filter(Boolean).join(" y ");
   return seguro
     ? `OJO: es LA MISMA FACTURA. Ya hay ${que} con el mismo folio fiscal. Registrarla otra vez duplica el gasto.`
-    : `OJO: ya hay ${que} que se parece(n): ${hallados[0].criterio}. Puede ser el mismo ticket fotografiado dos veces, o dos compras iguales — eso lo sabes tú.`;
+    : `OJO: ya hay ${que} que ${enPlural("se parece(n)", egresos + papeles)}: ${hallados[0].criterio}. Puede ser el mismo ticket fotografiado dos veces, o dos compras iguales — eso lo sabes tú.`;
 }
 
 /* ════════════ LA FOTO ════════════ */
@@ -631,7 +631,7 @@ export function renglonesAplicables(lectura) {
     sirven,
     fuera: rs.length - sirven.length,
     porque: rs.length === sirven.length ? null
-      : `${rs.length - sirven.length} renglón(es) no traen cantidad, así que no pueden entrar al almacén solos.`,
+      : enPlural(`${rs.length - sirven.length} renglón(es) no trae(n) cantidad, así que no puede(n) entrar al almacén solo(s).`),
   };
 }
 

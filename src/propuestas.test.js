@@ -24,7 +24,7 @@ test("propone_riego_con_su_porque_cuando_ya_toca_y_no_viene_lluvia", () => {
 
 test("la_etapa_que_viene_y_lo_del_plan_que_no_se_ha_hecho", () => {
   const r = propuestasParaManana(base);  // mañana cumple 40 días
-  assert.ok(r.propuestas.some(x => x.tipo === "etapa" && /En 2 día\(s\) cumple 42 días de sembrado: empieza Desarrollo/.test(x.porque)));
+  assert.ok(r.propuestas.some(x => x.tipo === "etapa" && /En 2 días cumple 42 días de sembrado: empieza Desarrollo/.test(x.porque)));
   const plan = r.propuestas.find(x => x.tipo === "plan");
   assert.match(plan.porque, /a los 40 días, Fertilización \(segunda\)/);
 });

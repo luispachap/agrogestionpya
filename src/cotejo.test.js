@@ -60,7 +60,7 @@ test("un_dia_que_llega_por_dos_fuentes_se_avisa_queda_como_evidencia_y_cuenta_un
     ["", "", "Guadalupe Inventada", "Desgranar A07", "BODEGA AJOS", "PAJ", "Desgranar A07", "BODEGA AJOS", "PAJ"], ["", "", "Encarnación Inventado", "Revolver Fertilizante A27", "SAN FELIPE 4 SF4", "AJO"]];
   const excel = { id: "x1", nombre: "Rayas 2024.xlsx", huella: "b".repeat(64), formato: "excel", hojas: [{ nombre: "07O-13O", filas: semana }] };
   const r2 = proponer(excel, { historico: historicoDe(c1.eventos) });
-  assert.match(r2.excepciones.join(" "), /1 día\(s\) de este documento ya están en el histórico por otra fuente \(7 oct 2024; de libreta lunes\.jpg\)/);
+  assert.match(r2.excepciones.join(" "), /1 día de este documento ya está en el histórico por otra fuente \(7 oct 2024; de libreta lunes\.jpg\)/);
   assert.equal(r2.propuestas.filter(p => p.datos.fecha === "2024-10-07").every(p => p.datos.otraFuente?.[0] === "libreta lunes.jpg"), true);
   assert.equal(r2.propuestas.find(p => p.datos.fecha === "2024-10-08").datos.otraFuente, undefined);
   const c2 = confirmarIncorporacion({ doc: { id: "x1", nombre: excel.nombre, estado: "propuesto" }, resultado: r2, ...sello() });

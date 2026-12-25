@@ -65,7 +65,7 @@ with sync_playwright() as p:
     caso("al empezar dice qué hacer y de dónde sale la imagen", "toca dentro de una parcela" in t.lower() and "Copernicus Sentinel" in t and "el fondo es otra" in t, plano(t)[:400])
     tocar(pg, 60, 72); t = hoja(pg)
     caso("tocar la parcela A propone su orilla con su superficie", "Propuesta:" in t and abs(haDe(t) - M["A"]) / M["A"] < 0.06, [plano(t)[:200], round(M["A"], 2)])
-    caso("dice de qué fecha es la imagen: la reciente con poca nube (no la nublada), comparada con otras del año", "Sentinel-2 del 14 nov 2026 (3.2 % de nubes), comparada con 2 fecha(s) más del último año" in t, plano(t)[:220])
+    caso("dice de qué fecha es la imagen: la reciente con poca nube (no la nublada), comparada con otras del año", "Sentinel-2 del 14 nov 2026 (3.2 % de nubes), comparada con 2 fechas más del último año" in t, plano(t)[:220])
     caso("dice que es una propuesta a ±10 m y que se revisa", "imágenes de 10 m" in t and "Revísala" in t)
     caso("se pidió el catálogo y un recorte por fecha (la reciente y la más limpia de cada trimestre), con las cinco bandas", pedidos["catalogo"] == 1 and pedidos["recorte"] == 3 and sorted(pedidos["items"]) == ["S2A_VARITA_20260820", "S2C_VARITA_20260510", "S2C_VARITA_20261114"] and pedidos["assets"] == 5 and not pedidos["otros"], pedidos)
     caso("lo propuesto se dibuja punteado en el mapa", pg.locator(".mp-pagina path[stroke-dasharray='8 6']").count() == 1)

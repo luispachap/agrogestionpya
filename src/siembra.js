@@ -31,7 +31,7 @@
 //  Sus pruebas están en src/siembra.test.js.
 // ============================================================
 
-import { multiplicarDinero, fmt } from "./calculos.js";
+import { multiplicarDinero, fmt, enPlural } from "./calculos.js";
 
 function num(v) {
   if (v === null || v === undefined || v === "") return null;
@@ -234,7 +234,7 @@ export function compararRendimientos(filas) {
     })),
     promedio: prom,
     incompletas: (filas || []).length - buenas.length,
-    dice: `Promedio: ${prom} cajas por hectárea sobre ${buenas.length} parcela(s).` +
+    dice: enPlural(`Promedio: ${prom} cajas por hectárea sobre ${buenas.length} parcela(s).`) +
       ((filas || []).length - buenas.length > 0
         ? ` Quedaron fuera ${(filas || []).length - buenas.length} por no tener cajas o hectáreas capturadas — no es que hayan rendido cero.`
         : ""),

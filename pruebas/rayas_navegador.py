@@ -75,7 +75,7 @@ with sync_playwright() as p:
     pg.get_by_label("Qué es MB").select_option("cultivo"); pg.get_by_role("button", name="Guardar MB").click(); pg.wait_for_timeout(300)
     m = pg.locator(".modal-sheet").inner_text()
     caso("sin decir qué significa no se guarda", "Falta decir qué significa" in m and len(de(pg, "clave_aprendida")) == 1, plano(m)[:300])
-    caso("como la IA tuvo dudas, nada llega marcado: lo marca una persona", "Lo que se propone (0 marcado(s) de 6)" in m)
+    caso("como la IA tuvo dudas, nada llega marcado: lo marca una persona", "Lo que se propone (0 marcados de 6)" in m)
     pg.get_by_role("button", name="Marcar todos").click(); pg.wait_for_timeout(200)
     pg.get_by_role("button", name="Incorporar lo marcado").click(); pg.wait_for_timeout(700)
     D = pg.evaluate("() => ({ eg: window.__agroDatos.egresos.length, act: (window.__agroDatos.actividades || []).length, pagos: (window.__agroDatos.eventos || []).filter(e => /^pago_|^asignacion|^cuadrilla_dia/.test(e.tipo)).length })")

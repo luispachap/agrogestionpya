@@ -1,6 +1,6 @@
 // LOS AVISOS DEL INICIO que salen de los datos (existencias, créditos por vencer, préstamos…). Salió de App.jsx el 22 dic, tal cual.
 import { diaDeCadaQuien, diasSinDecir } from "./diaDeCadaQuien.js";
-import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, diasEntre, vivos, nivelDeExistencia } from "./calculos";
+import { fmt, fmtN, sumarDinero, saldoCredito, diasParaVencer, diasEntre, vivos, nivelDeExistencia, enPlural } from "./calculos";
 import { descomposturasDe } from "./equipos.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { loQueFaltaCobrar } from "./dineroMovido.js";
@@ -21,11 +21,11 @@ export function genAlertas(data) {
     if (m && m.activo !== false) al.push({ tipo: "gold", titulo: `Descompuesta: ${m.nombre}`, desc: `${d.falla} · ${dias === 0 ? "desde hoy" : `lleva ${dias} día${dias === 1 ? "" : "s"}`}`, sec: "maquinas" });
   });
   const pend = data.incidencias.filter(i => i.estado === "pendiente");
-  if (pend.length) al.push({ tipo: "gold", titulo: `${pend.length} incidencia(s) pendiente(s)`, desc: String(pend[0].desc || pend[0].descripcion || "").slice(0, 60), sec: "equipo" });
+  if (pend.length) al.push({ tipo: "gold", titulo: enPlural(`${pend.length} incidencia(s) pendiente(s)`), desc: String(pend[0].desc || pend[0].descripcion || "").slice(0, 60), sec: "equipo" });
   const comprasPend = (data.compras || []).filter(c => c.estado === "pendiente");
-  if (comprasPend.length) al.push({ tipo: "gold", titulo: `${comprasPend.length} compra(s) por aprobar`, desc: String(comprasPend[0].descripcion || "").slice(0, 60), sec: "contabilidad" });
+  if (comprasPend.length) al.push({ tipo: "gold", titulo: enPlural(`${comprasPend.length} compra(s) por aprobar`), desc: String(comprasPend[0].descripcion || "").slice(0, 60), sec: "contabilidad" });
   const externosPend = (data.actividades || []).filter(a => a.estado === "pendiente_aprobacion");
-  if (externosPend.length) al.push({ tipo: "gold", titulo: `${externosPend.length} registro(s) de externos por aprobar`, desc: "Revisa y aprueba antes de que cuenten en contabilidad", sec: "aprobacion-externos" });
+  if (externosPend.length) al.push({ tipo: "gold", titulo: enPlural(`${externosPend.length} registro(s) de externos por aprobar`), desc: "Revisa y aprueba antes de que cuenten en contabilidad", sec: "aprobacion-externos" });
   // (Aquí había un aviso de «costo por hectárea elevado» con un tope fijo de $6,000, sin decir de qué cultivo ni de qué
   // ciclo: con las rayas ya subidas y las hectáreas puestas, 16 parcelas salían «elevadas» el mismo día (23 dic). El ajo
   // cuesta treinta mil y es lo normal. Qué parcela se sale de lo que gastaron las demás de SU cultivo y SU ciclo lo dice
@@ -52,7 +52,7 @@ export function genAlertas(data) {
     // Cosecha estimada próxima (dentro de 14 días) sin registrar
     if (s.fechaCosechaEstimada) {
       const diasCosecha = Math.floor((new Date(s.fechaCosechaEstimada) - new Date(hoyStr)) / 86400000);
-      if (diasCosecha >= 0 && diasCosecha <= 14) al.push({ tipo: "blue", titulo: `Cosecha próxima: ${nombreDeSiembra(data, s)}`, desc: `Estimada en ${diasCosecha} día(s)`, sec: "calendario" });
+      if (diasCosecha >= 0 && diasCosecha <= 14) al.push({ tipo: "blue", titulo: `Cosecha próxima: ${nombreDeSiembra(data, s)}`, desc: enPlural(`Estimada en ${diasCosecha} día(s)`), sec: "calendario" });
     }
   });
   // Créditos próximos a vencer (con cosecha comprometida cuya siembra ya se cosechó)
@@ -74,14 +74,14 @@ export function genAlertas(data) {
     if (vencidos.length > 0) {
       const masViejo = vencidos.reduce((a, b) => (diasParaVencer(a, hoyStr) <= diasParaVencer(b, hoyStr) ? a : b));
       al.push({
-        tipo: "red", titulo: `${vencidos.length} crédito(s) vencidos`,
+        tipo: "red", titulo: enPlural(`${vencidos.length} crédito(s) vencido(s)`),
         desc: `${fmt(sumarDinero(vencidos.map(c => saldoCredito(c).saldo)))} — el más viejo lleva ${-diasParaVencer(masViejo, hoyStr)} días`,
         sec: "proveedores",
       });
     }
     if (porVencer.length > 0) {
       al.push({
-        tipo: "gold", titulo: `${porVencer.length} crédito(s) vencen en 15 días o menos`,
+        tipo: "gold", titulo: enPlural(`${porVencer.length} crédito(s) vence(n) en 15 días o menos`),
         desc: `${fmt(sumarDinero(porVencer.map(c => saldoCredito(c).saldo)))} por pagar`,
         sec: "proveedores",
       });
@@ -90,7 +90,7 @@ export function genAlertas(data) {
     // para no confundir "no sé cuándo vence" con "está al corriente".
     if (sinFecha.length > 0) {
       al.push({
-        tipo: "blue", titulo: `${sinFecha.length} crédito(s) sin fecha de vencimiento`,
+        tipo: "blue", titulo: enPlural(`${sinFecha.length} crédito(s) sin fecha de vencimiento`),
         desc: `${fmt(sumarDinero(sinFecha.map(c => saldoCredito(c).saldo)))} de saldo del que no se sabe cuándo vence`,
         sec: "proveedores",
       });
@@ -114,7 +114,7 @@ export function genAlertas(data) {
       const productos = [...new Set(v.sinDato.map(f => f.producto))];
       al.push({
         tipo: "blue",
-        titulo: `${productos.length} producto(s) sin reentrada ni carencia capturadas`,
+        titulo: enPlural(`${productos.length} producto(s) sin reentrada ni carencia capturadas`),
         desc: `${productos.join(", ")}. No se sabe cuándo se puede entrar ni cortar — que NO es lo mismo que decir que ya se puede. Está en la etiqueta del envase.`,
         sec: "inventario",
       });

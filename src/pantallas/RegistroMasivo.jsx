@@ -1,7 +1,7 @@
 // La pantalla «RegistroMasivo» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { avisar } from "../avisar.js";
-import { unico, fechaDicha } from "../calculos.js";
+import { unico, fechaDicha, enPlural } from "../calculos.js";
 import { useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt } from "../calculos";
@@ -242,7 +242,7 @@ function RegistroMasivo({ data, add, upd, setInv, session, onClose }) {
               <div className="text-xs text-muted mt-2">Pon las horas una vez y aplícalas a todos. Luego puedes ajustar individualmente abajo.</div>
             </div>
             <div className="flex-b mb-2" style={{ paddingLeft: 4 }}>
-              <span className="text-sm font-bold">{seleccionados.length} seleccionado(s)</span>
+              <span className="text-sm font-bold">{seleccionados.length}{enPlural(" seleccionado(s)", seleccionados.length)}</span>
               <button className="btn-ghost btn-sm" onClick={() => {
                 if (seleccionados.length === personas.length) setSel({});
                 else { const ns = {}; personas.forEach(p => { ns[p.id] = { tipo: p.tipo, horas: horasComun, ha: "", incluir: true }; }); setSel(ns); }

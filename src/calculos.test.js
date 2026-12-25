@@ -722,9 +722,9 @@ test("cada_muestra_de_calidad_sabe_de_que_parcelas_venia_lo_que_habia_en_la_mesa
 
 import { ordenarAvisos } from "./calculos.js";
 test("los_avisos_del_inicio_ponen_primero_no_entrar_y_luego_lo_rojo_y_un_credito_vencido_no_queda_escondido", () => {
-  const av = [{ tipo: "gold", titulo: "Stock bajo: urea" }, { tipo: "blue", titulo: "Sin fecha" }, { tipo: "red", titulo: "2 crédito(s) vencidos" },
+  const av = [{ tipo: "gold", titulo: "Stock bajo: urea" }, { tipo: "blue", titulo: "Sin fecha" }, { tipo: "red", titulo: "2 créditos vencidos" },
     { tipo: "gold", seguridad: true, titulo: "No cortar en P2" }, { tipo: "red", seguridad: true, titulo: "No entrar a P1" }, { tipo: "red", titulo: "Stock crítico: diésel" }];
-  assert.deepEqual(ordenarAvisos(av).map(a => a.titulo), ["No entrar a P1", "No cortar en P2", "2 crédito(s) vencidos", "Stock crítico: diésel", "Stock bajo: urea", "Sin fecha"]);
+  assert.deepEqual(ordenarAvisos(av).map(a => a.titulo), ["No entrar a P1", "No cortar en P2", "2 créditos vencidos", "Stock crítico: diésel", "Stock bajo: urea", "Sin fecha"]);
   assert.deepEqual(ordenarAvisos([]), []);
 });
 
@@ -738,4 +738,19 @@ test("lo_ultimo_que_se_dijo_de_un_cobro_o_de_un_abono_vale_aunque_llegue_una_cop
   assert.equal(leFaltanCobros(vieja, unirEmbarque(vieja, cancelada)), true); assert.equal(leFaltanCobros(cancelada, unirEmbarque(vieja, cancelada)), false); assert.equal(leFaltanCobros(cancelada, unirEmbarque(otraVez, cancelada)), true);
   for (const u of [unirCredito(cr(x(true)), cr(x(false, true))), unirCredito(cr(x(false, true)), cr(x(true)))]) assert.equal(saldoCredito(u).saldo, 0, "se había reactivado");
   assert.equal(saldoCredito(unirCredito(cr(x()), cr(x(true)))).saldo, 3000); assert.equal(leFaltanAbonos(cr(x(true)), unirCredito(cr(x(true)), cr(x(false, true)))), true);
+});
+
+// 25 dic: «1 insumo(s) no se han contado», «3342 movimiento(s)»: así no habla nadie. El texto lleva sus dos formas y se dice la que va con el número que tiene antes.
+test("lo_escrito_con_sus_dos_formas_se_dice_segun_el_numero_que_lleva_antes", async () => {
+  const { enPlural } = await import("./calculos.js");
+  for (const [de, a] of [["1 foto(s) pesa(n) demasiado", "1 foto pesa demasiado"], ["3 foto(s) pesa(n) demasiado", "3 fotos pesan demasiado"], ["0 envío(s)", "0 envíos"], ["1,514 pago(s) por $1", "1,514 pagos por $1"], ["2 renglón(es) distinto(s)", "2 renglones distintos"], ["1 renglón(es) distinto(s)", "1 renglón distinto"],
+    ["Son 2 semana(s) de raya con 1 día(s) de trabajo", "Son 2 semanas de raya con 1 día de trabajo"], ["1 gasto(s) por $6,400 confirmado(s)", "1 gasto por $6,400 confirmado"], ["Hay 11 clave(s) o palabra(s) que no se sabe(n)", "Hay 11 claves o palabras que no se saben"], ["2 observación(es), 1 par(es), 3 proveedor(es)", "2 observaciones, 1 par, 3 proveedores"], ["1 insumo(s) no se ha(n) contado", "1 insumo no se ha contado"],
+    ["Hay 2.5 hora(s)", "Hay 2.5 horas"], ["foto(s) sin número", "fotos sin número"], ["El 3 dic 2026: 1 foto(s)", "El 3 dic 2026: 1 foto"], ["", ""], ["Nada que cambiar (nada)", "Nada que cambiar (nada)"], ["1 foto(s) no se [pudo|pudieron] leer", "1 foto no se pudo leer"], ["4 foto(s) no se [pudo|pudieron] leer", "4 fotos no se pudieron leer"], ["Hay 1 archivo(s) que no se [había leído|habían leído]: [se volvió|se volvieron] a leer", "Hay 1 archivo que no se había leído: se volvió a leer"],
+    // Lo que va entre paréntesis o entre comillas trae sus propios números: no son la cuenta de lo de afuera.
+    ["1 bonificación(es) (Bono de cosecha 2026): no [dice|dicen] de qué fecha", "1 bonificación (Bono de cosecha 2026): no dice de qué fecha"], ["3 renglón(es) de «Semana 1» trae(n) duda", "3 renglones de «Semana 1» traen duda"],
+    ["4 viaje(s) (1 renta(s)) cargado(s)", "4 viajes (1 renta) cargados"], ["1 día(s) (7 oct 2024; de «libreta 3») ya está(n)", "1 día (7 oct 2024; de «libreta 3») ya está"],
+    // Con el verbo por delante, el número es el que sigue.
+    ["Se [leyó|leyeron] 1 mensaje(s) de la captura (2 [era|eran] foto)", "Se leyó 1 mensaje de la captura (2 eran foto)"], ["Queda(n) 3 movimiento(s) por $1", "Quedan 3 movimientos por $1"], ["[Es|Son] 1 semana(s) de raya con 6 día(s)", "Es 1 semana de raya con 6 días"], ["Falta(n) $500 y 1 costal(es)", "Falta $500 y 1 costal"]]) assert.equal(enPlural(de), a);
+  // Cuando el número va en otra parte de la pantalla, se le da.
+  assert.equal(enPlural(" tarea(s) mandada(s)", 1), " tarea mandada"); assert.equal(enPlural(" tarea(s) mandada(s)", 4), " tareas mandadas"); assert.equal(enPlural(" 3 de 5 parcela(s)", 5), " 3 de 5 parcelas"); assert.equal(enPlural(null), "");
 });

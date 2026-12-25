@@ -79,7 +79,7 @@
 //  Sus pruebas están en src/dron.test.js.
 // ============================================================
 
-import { fechaLocal, diasEntre, sumarDias, distKm, Alza, fechaDicha, periodoCorto } from "./calculos.js";
+import { fechaLocal, diasEntre, sumarDias, distKm, Alza, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 
 // Un dato que falta NO es un cero. Number(null) da 0, y un 0 en una latitud
 // es un punto en el Golfo de Guinea: una parcela sin coordenadas capturadas
@@ -400,11 +400,11 @@ export function recorrido({ fotos, parcelas, radioMinimoM = 250 }) {
   }
 
   const fuera = sinUbicar.length + sinFecha.length + fechaIlegible.length;
-  const partes = [`${vuelos.length} vuelo(s) en ${porParcela.length} parcela(s).`];
-  if (sinUbicar.length > 0) partes.push(`${sinUbicar.length} foto(s) no se pudieron ubicar (sin GPS, o fuera de toda parcela conocida): están apartadas, no perdidas.`);
-  if (sinFecha.length > 0) partes.push(`${sinFecha.length} foto(s) no traen fecha, así que no se metieron a ningún vuelo. NO se dieron por de hoy.`);
-  if (fechaIlegible.length > 0) partes.push(`${fechaIlegible.length} foto(s) traen una fecha que no se pudo leer (se necesita aaaa-mm-dd): tampoco entraron, y no se adivinó el día.`);
-  if (dudosas.length > 0) partes.push(`${dudosas.length} foto(s) alcanzan más de una parcela: confírmalas.`);
+  const partes = [enPlural(`${vuelos.length} vuelo(s) en ${porParcela.length} parcela(s).`)];
+  if (sinUbicar.length > 0) partes.push(enPlural(`${sinUbicar.length} foto(s) no se [pudo|pudieron] ubicar (sin GPS, o fuera de toda parcela conocida): está(n) apartada(s), no perdida(s).`));
+  if (sinFecha.length > 0) partes.push(enPlural(`${sinFecha.length} foto(s) no trae(n) fecha, así que no se [metió|metieron] a ningún vuelo. NO se [dio|dieron] por de hoy.`));
+  if (fechaIlegible.length > 0) partes.push(enPlural(`${fechaIlegible.length} foto(s) trae(n) una fecha que no se pudo leer (se necesita aaaa-mm-dd): tampoco [entró|entraron], y no se adivinó el día.`));
+  if (dudosas.length > 0) partes.push(enPlural(`${dudosas.length} foto(s) alcanza(n) más de una parcela: [confírmala|confírmalas].`));
 
   return {
     vuelos, porParcela, sinUbicar, sinFecha, fechaIlegible, dudosas,
@@ -456,16 +456,16 @@ export function lineaDelTiempo(fotos, parcelaId, { parcelas } = {}) {
       vueloAnterior: anterior,
       diasDesdeElAnterior: desde,
       dice: anterior === null
-        ? `${fechaDicha(dia)}: ${cuantas} foto(s). Es el primer vuelo registrado de esta parcela.`
+        ? enPlural(`${fechaDicha(dia)}: ${cuantas} foto(s). Es el primer vuelo registrado de esta parcela.`)
         : desde === null
-          ? `${fechaDicha(dia)}: ${cuantas} foto(s). Hubo un vuelo antes, el ${fechaDicha(anterior)}, pero no se pudo calcular cuántos días pasaron entre uno y otro.`
-          : `${fechaDicha(dia)}: ${cuantas} foto(s), ${desde} día(s) después del vuelo anterior.`,
+          ? enPlural(`${fechaDicha(dia)}: ${cuantas} foto(s). Hubo un vuelo antes, el ${fechaDicha(anterior)}, pero no se pudo calcular cuántos días pasaron entre uno y otro.`)
+          : enPlural(`${fechaDicha(dia)}: ${cuantas} foto(s), ${desde} día(s) después del vuelo anterior.`),
     };
   });
 
   const fuera = sinFecha.length + fechaIlegible.length;
   const cola = fuera === 0 ? "" :
-    ` ${fuera} foto(s) de esta parcela no entraron a ningún vuelo` +
+    enPlural(` ${fuera} foto(s) de esta parcela no [entró|entraron] a ningún vuelo`) +
     `${sinFecha.length > 0 ? `: ${sinFecha.length} sin fecha` : ""}` +
     `${fechaIlegible.length > 0 ? `${sinFecha.length > 0 ? " y " : ": "}${fechaIlegible.length} con fecha que no se pudo leer` : ""}` +
     `. No se les puso la de hoy.`;
@@ -524,16 +524,16 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
   // va sola, y otra sin ella para cuando ya viene después de un conteo de
   // fotos — repetir "1 foto(s) ... (1 foto(s) ...)" se lee mal en un teléfono.
   const detalle = (conNombre) => [
-    sinMirar.sinUbicar > 0 ? `${sinMirar.sinUbicar}${conNombre ? " foto(s)" : ""} que no se pudieron ubicar (sin GPS o fuera de toda parcela conocida)` : null,
-    sinMirar.sinFecha > 0 ? `${sinMirar.sinFecha}${conNombre ? " foto(s)" : ""} sin fecha` : null,
-    sinMirar.fechaIlegible > 0 ? `${sinMirar.fechaIlegible}${conNombre ? " foto(s)" : ""} con una fecha que no se pudo leer` : null,
-    sinMirar.dudosas > 0 ? `${sinMirar.dudosas}${conNombre ? " foto(s)" : ""} que alcanzan más de una parcela` : null,
+    sinMirar.sinUbicar > 0 ? `${conNombre ? enPlural(`${sinMirar.sinUbicar} foto(s)`) : sinMirar.sinUbicar} que no se pudieron ubicar (sin GPS o fuera de toda parcela conocida)` : null,
+    sinMirar.sinFecha > 0 ? `${conNombre ? enPlural(`${sinMirar.sinFecha} foto(s)`) : sinMirar.sinFecha} sin fecha` : null,
+    sinMirar.fechaIlegible > 0 ? `${conNombre ? enPlural(`${sinMirar.fechaIlegible} foto(s)`) : sinMirar.fechaIlegible} con una fecha que no se pudo leer` : null,
+    sinMirar.dudosas > 0 ? `${conNombre ? enPlural(`${sinMirar.dudosas} foto(s)`) : sinMirar.dudosas} que alcanzan más de una parcela` : null,
   ].filter(Boolean).join(", ");
   sinMirar.dice = detalle(true);
   sinMirar.detalle = detalle(false);
 
   const colaSinMirar = sinMirar.total > 0
-    ? ` Ojo: hay ${sinMirar.total} foto(s) que no entraron a ningún vuelo (${sinMirar.detalle}); alguna podría ser de aquí.`
+    ? enPlural(` Ojo: hay ${sinMirar.total} foto(s) que no [entró|entraron] a ningún vuelo (${sinMirar.detalle}); alguna podría ser de aquí.`)
     : "";
 
   const filas = (parcelas || []).map(p => {
@@ -548,7 +548,7 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
     const dudosasAqui = rec.dudosas.filter(d => d.ubicacion?.parcelaId === p.id);
     const dudosasDelUltimo = ultimo ? dudosasAqui.filter(d => d.dia === ultimo).length : 0;
     const colaDudosas = dudosasDelUltimo > 0
-      ? ` El último vuelo se apoya en ${dudosasDelUltimo} foto(s) que alcanzaban más de una parcela: si no eran de aquí, la fecha cambia.`
+      ? enPlural(` El último vuelo se apoya en ${dudosasDelUltimo} foto(s) que alcanzaba(n) más de una parcela: si no era(n) de aquí, la fecha cambia.`)
       : "";
 
     const comun = {
@@ -572,7 +572,7 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
     if (ritmo === null) {
       return {
         ...comun, ultimoVuelo: ultimo, dias, cada: null, proximoSugerido: null, estado: "sin ritmo",
-        dice: `${nombre}: el último vuelo fue hace ${dias} día(s). No se ha dicho cada cuánto debería volarse, así que no se puede saber si va tarde.${colaDudosas}`,
+        dice: enPlural(`${nombre}: el último vuelo fue hace ${dias} día(s). No se ha dicho cada cuánto debería volarse, así que no se puede saber si va tarde.${colaDudosas}`),
       };
     }
     const proximo = sumarDias(ultimo, ritmo);
@@ -585,7 +585,7 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
     }
     return {
       ...comun, ultimoVuelo: ultimo, dias, proximoSugerido: proximo, estado: "al día",
-      dice: `${nombre}: al día (voló hace ${dias} día(s)).${colaDudosas}`,
+      dice: enPlural(`${nombre}: al día (voló hace ${dias} día(s)).${colaDudosas}`),
     };
   });
 
@@ -603,9 +603,9 @@ export function parcelasSinVolar({ fotos, parcelas, hoy, cada = 30 }) {
     bloquea: false,
     dice: [
       dia ? null : "No se pudo leer la fecha de hoy que se pasó, así que no se puede decir cuántos días lleva ninguna parcela sin volarse.",
-      sinVolar.length > 0 ? `${sinVolar.length} parcela(s) llevan más días de los dichos sin volarse.` : null,
-      nunca.length > 0 ? `${nunca.length} parcela(s) no se han volado nunca — de ésas todavía no hay nada que comparar.` : null,
-      noSeSabe.length > 0 ? `${noSeSabe.length} parcela(s) tienen vuelos pero no se pudo calcular cuántos días han pasado. NO están al día: no se sabe.` : null,
+      sinVolar.length > 0 ? enPlural(`${sinVolar.length} parcela(s) lleva(n) más días de los dichos sin volarse.`) : null,
+      nunca.length > 0 ? enPlural(`${nunca.length} parcela(s) no se ha(n) volado nunca — de ésas todavía no hay nada que comparar.`) : null,
+      noSeSabe.length > 0 ? enPlural(`${noSeSabe.length} parcela(s) tiene(n) vuelos pero no se pudo calcular cuántos días han pasado. NO está(n) al día: no se sabe.`) : null,
       // "Todas están al día" cuando no hay NINGUNA parcela es una afirmación
       // sobre lo que nadie miró — la misma falta que decía "ALCANZA" con cero
       // bolsas registradas. Sin parcelas dadas de alta la respuesta no es que
@@ -703,7 +703,7 @@ export function compararVuelos(vueloA, vueloB, { toleranciaM = 40 } = {}) {
   }
 
   const colaSinGps = (sinGps.antes + sinGps.despues) > 0
-    ? ` ${sinGps.antes + sinGps.despues} foto(s) de estos vuelos no traen GPS y no se pudieron emparejar por lugar: quedaron fuera de la comparación, no borradas.`
+    ? enPlural(` ${sinGps.antes + sinGps.despues} foto(s) de estos vuelos no trae(n) GPS y no se [pudo|pudieron] emparejar por lugar: [quedó|quedaron] fuera de la comparación, no borrada(s).`)
     : "";
 
   return {
@@ -722,10 +722,10 @@ export function compararVuelos(vueloA, vueloB, { toleranciaM = 40 } = {}) {
     porqueNoHayPorcentaje:
       "No se calcula ningún porcentaje de cambio: dos fotos no lo miden. Distinta altura, distinta hora y distinta luz mueven el color más que la planta. Para medir de verdad hace falta un vuelo de fotogrametría con ortomosaico y NDVI calibrado, que es un servicio aparte.",
     dice: (dias === null
-      ? `${pares.length} par(es) de fotos para ver lado a lado. A alguno de los dos vuelos le falta la fecha, así que no se puede decir cuántos días pasaron.`
-      : `${Alza(periodoCorto(antes.fecha, despues.fecha))}: ${dias} día(s), ${pares.length} par(es) de fotos para ver lado a lado` +
+      ? enPlural(`${pares.length} par(es) de fotos para ver lado a lado. A alguno de los dos vuelos le falta la fecha, así que no se puede decir cuántos días pasaron.`)
+      : enPlural(`${Alza(periodoCorto(antes.fecha, despues.fecha))}: ${dias} día(s), ${pares.length} par(es) de fotos para ver lado a lado`) +
         `${porGps ? " del mismo punto" : ", emparejadas por orden"}.` +
-        (sinPar.length > 0 ? ` ${sinPar.length} foto(s) se quedaron sin par.` : "")) + colaSinGps,
+        (sinPar.length > 0 ? enPlural(` ${sinPar.length} foto(s) se [quedó|quedaron] sin par.`) : "")) + colaSinGps,
   };
 }
 
@@ -870,7 +870,7 @@ export function prepararRevision({ vuelo, parcela, bitacora, aplicaciones, tope 
     // se le dice a la persona: si no, razona como si el expediente estuviera
     // completo.
     noSeUsaron.total > 0
-      ? `Hay ${noSeUsaron.total} registro(s) que NO se le pegaron a esta parcela (${noSeUsaron.dice}). No se dan por de aquí.`
+      ? enPlural(`Hay ${noSeUsaron.total} registro(s) que NO se le [pegó|pegaron] a esta parcela (${noSeUsaron.dice}). No se [da|dan] por de aquí.`)
       : null,
     `Se te mandan ${elegidas.length} fotos de las ${todas.length} de ese vuelo, repartidas a lo largo del recorrido.`,
     "",
@@ -903,7 +903,7 @@ export function prepararRevision({ vuelo, parcela, bitacora, aplicaciones, tope 
         ? ` Falta contexto (${falta.join(", ")}): la IA va a poder decir menos, y va a estar adivinando más.`
         : " Va con todo el contexto del rancho.") +
       (noSeUsaron.total > 0
-        ? ` No se le pegaron ${noSeUsaron.total} registro(s) que no se pudieron amarrar a esta parcela (${noSeUsaron.dice}).`
+        ? enPlural(` No se le [pegó|pegaron] ${noSeUsaron.total} registro(s) que no se [pudo|pudieron] amarrar a esta parcela (${noSeUsaron.dice}).`)
         : "") +
       " Lo que conteste es una observación sobre unas fotos, no una medición: sirve para ir a ver, no para decidir solo.",
   };
@@ -1024,7 +1024,7 @@ export function resumenDeParcela({ parcela, fotos, observaciones, hoy, cada = 30
   if (linea.cuantosVuelos === 0) {
     partes.push(`De ${parcela?.nombre || "esta parcela"} no hay ni un vuelo. No es que esté bien ni mal: es que no se ha visto.`);
   } else {
-    partes.push(`${linea.cuantosVuelos} vuelo(s), el último el ${fechaDicha(linea.ultimo)}${dias !== null ? ` (hace ${dias} día(s))` : ""}.`);
+    partes.push(enPlural(`${linea.cuantosVuelos} vuelo(s), el último el ${fechaDicha(linea.ultimo)}${dias !== null ? enPlural(` (hace ${dias} día(s))`) : ""}.`));
     if (dias === null) partes.push("No se pudo calcular cuántos días han pasado desde entonces, así que no se dice si va al día.");
     if (ritmo !== null && dias !== null && dias > ritmo) partes.push(`Lleva más de los ${ritmo} días que se dijeron.`);
     if (linea.cuantosVuelos === 1) partes.push("Con un solo vuelo todavía no hay con qué comparar.");
@@ -1040,8 +1040,8 @@ export function resumenDeParcela({ parcela, fotos, observaciones, hoy, cada = 30
       ` están apartadas hasta que alguien diga de qué día son.`
     );
   }
-  if (dePersona.length > 0) partes.push(`${dePersona.length} anotación(es) de la gente.`);
-  if (deIA.length > 0) partes.push(`${deIA.length} observación(es) de la IA${sinConfirmar.length > 0 ? `, ${sinConfirmar.length} sin que nadie las haya ido a ver` : ""} — son opiniones sobre fotos, no mediciones.`);
+  if (dePersona.length > 0) partes.push(enPlural(`${dePersona.length} anotación(es) de la gente.`));
+  if (deIA.length > 0) partes.push(enPlural(`${deIA.length} observación(es) de la IA${sinConfirmar.length > 0 ? `, ${sinConfirmar.length} sin que nadie las haya ido a ver` : ""} — son opiniones sobre fotos, no mediciones.`));
 
   return {
     parcelaId: id,

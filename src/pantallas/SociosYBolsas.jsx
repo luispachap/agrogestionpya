@@ -3,7 +3,7 @@
 import { avisar } from "../avisar.js";
 import { useMemo, useState } from "react";
 import { queFaltaDecir, deudasSinBolsa, conSuBolsa, libroDelRancho, cuentaCorriente, proponerDestino, comprobantesPorTitular, TIPOS_BOLSA } from "../socios.js";
-import { fmt, sumarDinero, vivos, fechaDicha, nombreDelProveedor } from "../calculos";
+import { fmt, sumarDinero, vivos, fechaDicha, nombreDelProveedor, enPlural } from "../calculos";
 import { esConsumoDeAlmacen } from "../resultado.js";
 import { dineroDe, YMas } from "../piezas.jsx";
 
@@ -225,7 +225,7 @@ function SociosYBolsas({ data, add, upd, session, onClose }) {
             </div>
             {comprobantes.filas.map(f => (
               <div key={f.titularId} className="flex-b text-sm" style={{ marginBottom: 3 }}>
-                <span className="text-muted">{f.nombre} · {f.cuantas} factura(s)</span>
+                <span className="text-muted">{f.nombre} · {f.cuantas}{enPlural(" factura(s)", f.cuantas)}</span>
                 <span className="font-bold">{fmt(f.monto)}</span>
               </div>
             ))}

@@ -37,7 +37,7 @@
 //      ni cuentas; el RFC de una persona se guarda enmascarado.
 // ════════════════════════════════════════════════════════════════════════
 import { normalizar, aNumero, aFecha } from "./lectura.js";
-import { sumarDinero, sumarDias, fmt, diaCorto, fechaDicha, periodoCorto } from "./calculos.js";
+import { sumarDinero, sumarDias, fmt, diaCorto, fechaDicha, periodoCorto, enPlural } from "./calculos.js";
 import { nuevoEvento, vigentes } from "./eventos.js";
 import { catalogoDeClaves, normalizarClave, formaDe, partirClaves, relacionDeRenglon, clavesPorPreguntar, CLASE_REFERENCIA, canonica } from "./claves.js";
 import { leerCatalogos, leerRayaSemanal, periodoDelLibro } from "./excelRayas.js";
@@ -424,6 +424,9 @@ export function proponer(doc, contexto = {}) {
   const yaHay = new Set([...egresos.filter(e => !e.cancelado).map(llaveDeEgreso), ...historico.map(h => h.llave).filter(Boolean)]);
   const enEsteLote = new Set();
   const propuestas = [], excepciones = [], descartadas = [], hojasVistas = [];
+  // Lo que una persona tiene que decir (de qué semana es, qué trae la hoja) se apunta aparte al decirlo. El aviso es para
+  // leerse: decidir por sus palabras falló en cuanto uno dijo «1 renglón que no se pudo leer» (25 dic).
+  const porDecir = new Set(), diga = (t) => { porDecir.add(t); excepciones.push(t); };
   const persona = new Set([...trabajadores, ...encargados].map(p => `persona:${corto(p.nombre)}`)), prov = new Set(proveedores.map(p => `proveedor:${corto(p.nombre)}`));
   const propone = (p) => {
     const llave = p.llave || llaveDe(p.datos);
@@ -492,7 +495,7 @@ export function proponer(doc, contexto = {}) {
       deLaRaya.dispersado = sumarDinero(deLaRaya.dispersado || 0, sem.pagos.map(q => q.dispersion || 0));
       if (sem.casiSinDias) excepciones.push(`«${h.nombre}» trae lo pagado pero casi ningún día escrito: lo pagado de esa semana cuenta como costo sin día ni parcela. Si se llena la hoja y se vuelve a subir, hay que quitar antes lo de este documento.`);
       const cuad = sem.pagos.filter(q => q.cuadrilla); if (cuad.length) excepciones.push(`«${h.nombre}» trae cuadrillas por ${fmt(sumarDinero(cuad.map(q => q.monto)))} (unidades por su valor, con supervisor y flete). La hoja no dice en qué parcela trabajaron: su costo entra sin parcela hasta que alguien lo diga.`);
-      if (sem.sinLeer?.length) excepciones.push(`En «${h.nombre}» hay ${sem.sinLeer.length} abreviatura(s) que nadie ha dicho qué son (${sem.sinLeer.map(x => `${x.clave}, ${x.veces} corte(s)`).join("; ")}). Se quedan escritas como venían: no se les inventa significado.`);
+      if (sem.sinLeer?.length) excepciones.push(enPlural(`En «${h.nombre}» hay ${sem.sinLeer.length} abreviatura(s) que nadie ha dicho qué [es|son] (${sem.sinLeer.map(x => enPlural(`${x.clave}, ${x.veces} corte(s)`)).join("; ")}). Se quedan escritas como venían: no se les inventa significado.`));
     }
     const e = sem ? { clase: sem.registros.length ? "raya" : "desconocido", encabezados: [], mapa: {}, dudas: [], i: 0 } : entenderHoja(h.filas, aprendidos);
     if (sem && !sem.registros.length) { hojasVistas.push({ nombre: h.nombre, clase: "raya", encabezados: [], mapa: {}, registros: 0, descartadas: 0 }); excepciones.push(`«${h.nombre}» es una hoja semanal de rayas sin nada capturado.`); continue; }
@@ -506,14 +509,14 @@ export function proponer(doc, contexto = {}) {
           significado: r.significado, escrita: r.escrita, documento: doc.nombre, hoja: h.nombre, desde: delLibro?.desde || null, hasta: delLibro?.hasta || null, vigencia: "por confirmar" } });
     }
     if (sem) {
-      if (!sem.semana) excepciones.push(`En «${h.nombre}» no se pudo leer de qué semana es: sus renglones entran «sin fecha».`);
-      if (sem.cultivoConError) excepciones.push(`En «${h.nombre}», ${sem.cultivoConError} día(s) no traen cultivo (en el Excel venía vacío o con error #N/A, casi siempre porque el nombre de la ubicación no coincidía con su catálogo). Se conserva la actividad y la ubicación, y el cultivo queda vacío: no se supone. Esos días el Excel tampoco contó su costo.`);
+      if (!sem.semana) diga(`En «${h.nombre}» no se pudo leer de qué semana es: sus renglones entran «sin fecha».`);
+      if (sem.cultivoConError) excepciones.push(enPlural(`En «${h.nombre}», ${sem.cultivoConError} día(s) no trae(n) cultivo (en el Excel venía vacío o con error #N/A, casi siempre porque el nombre de la ubicación no coincidía con su catálogo). Se conserva la actividad y la ubicación, y el cultivo queda vacío: no se supone. Esos días el Excel tampoco contó su costo.`));
     }
     const vista = { nombre: h.nombre, clase: e.clase, encabezados: e.encabezados, mapa: e.mapa, aprendido: e.aprendido, dudas: e.dudas, renglonEncabezado: e.i, registros: 0, descartadas: 0 };
     hojasVistas.push(vista);
     // Para poder preguntarle a la persona: el primer renglón que parece de encabezados (dos o más celdas con texto).
     if (e.clase === "desconocido") vista.primeraFila = ((h.filas || []).slice(0, 25).find(f => (f || []).filter(c => texto(c)).length >= 2) || []).map(texto);
-    if (e.clase === "desconocido") { if ((h.filas || []).some(f => f.filter(c => texto(c)).length >= 2)) excepciones.push(`La hoja «${h.nombre}» no se reconoce: hay que decir qué es y cuáles son sus columnas.`); continue; }
+    if (e.clase === "desconocido") { if ((h.filas || []).some(f => f.filter(c => texto(c)).length >= 2)) diga(`La hoja «${h.nombre}» no se reconoce: hay que decir qué es y cuáles son sus columnas.`); continue; }
     if (clase === "desconocido") clase = e.clase;
     if (e.clase === "banco") { excepciones.push(`La hoja «${h.nombre}» parece un estado de cuenta del banco. Esos se suben en la pantalla Banco, que comprueba que los saldos cuadren antes de creerle.`); continue; }
     const x = sem ? { registros: sem.registros, descartadas: sem.descartadas } : extraerDeHoja(e, h.filas);
@@ -573,13 +576,13 @@ export function proponer(doc, contexto = {}) {
       if (domingos.length) excepciones.push(`«${h.nombre}» trae renglones de domingo (${domingos.join(", ")}). Se conserva la fecha como viene; no se pasa al lunes aunque otros documentos de esa época sólo tengan de lunes a sábado.`);
       const faltan = clavesPorPreguntar(deRaya, claves), conDuda = deRaya.filter(r => relacionDeRenglon(r, claves).dudas.length).length;
       excepciones.push(`«${h.nombre}» es una raya con claves: entra al histórico como relación de quién hizo qué, dónde y en qué cultivo. NO se crean pagos ni actividades.`);
-      if (faltan.length) excepciones.push(`Hay ${faltan.length} clave(s) que todavía no se sabe qué significan (${faltan.slice(0, 8).map(f => f.clave).join(", ")}${faltan.length > 8 ? "…" : ""}). No se inventan: se pueden contestar aquí abajo, o incorporar así —se guardan con su código— y contestarlas después.`);
+      if (faltan.length) excepciones.push(enPlural(`Hay ${faltan.length} clave(s) que todavía no se sabe qué significa(n) (${faltan.slice(0, 8).map(f => f.clave).join(", ")}${faltan.length > 8 ? "…" : ""}). No se inventan: se pueden contestar aquí abajo, o incorporar así —se guardan con su código— y contestarlas después.`));
       const ajoRaro = deRaya.filter(r => r.cultivo && normalizarClave(r.cultivo).clave === "AJO" && !/^ajo$/i.test(r.cultivo.trim()));
-      if (ajoRaro.length) excepciones.push(`En ${ajoRaro.length} renglón(es) el cultivo se leyó «${[...new Set(ajoRaro.map(r => r.cultivo))].join("», «")}» y se tomó como Ajo (así se escribe a mano en las libretas, confirmado por el rancho). Si en alguno no dice Ajo, quítale la marca.`);
+      if (ajoRaro.length) excepciones.push(enPlural(`En ${ajoRaro.length} renglón(es) el cultivo se leyó «${[...new Set(ajoRaro.map(r => r.cultivo))].join("», «")}» y se tomó como Ajo (así se escribe a mano en las libretas, confirmado por el rancho). Si en alguno no dice Ajo, quítale la marca.`));
       const tentativos = deRaya.filter(r => r.monto > 0).length;
-      if (tentativos) excepciones.push(`${tentativos} renglón(es) traen un número al lado (probablemente el pago del día). Se guarda como importe TENTATIVO, por confirmar: no es un pago ni suma en ningún total.`);
+      if (tentativos) excepciones.push(enPlural(`${tentativos} renglón(es) trae(n) un número al lado (probablemente el pago del día). Se guarda como importe TENTATIVO, por confirmar: no es un pago ni suma en ningún total.`));
       if (deRaya.some(r => !r.fecha)) excepciones.push(`En «${h.nombre}» hay renglones sin día: entran al histórico «sin fecha».`);
-      if (conDuda > faltan.length && conDuda) excepciones.push(`${conDuda} renglón(es) de «${h.nombre}» traen alguna duda (se enseña en cada uno).`);
+      if (conDuda > faltan.length && conDuda) excepciones.push(enPlural(`${conDuda} renglón(es) de «${h.nombre}» trae(n) alguna duda (se enseña en cada uno).`));
     }
     // 2026: lo que se PAGÓ cada semana a cada persona (en efectivo), lo que abonó a su préstamo, la caja de la semana y la
     // lista de préstamos. Entra al histórico tal cual: con lo pagado se calcula el costo de esas fechas (src/costoRaya.js),
@@ -604,7 +607,7 @@ export function proponer(doc, contexto = {}) {
     if (sem?.junto && sem.semana) {
       // La misma semana, metida por el OTRO papel (la raya de cada semana y la bitácora para nómina son dos papeles del mismo pago): contaba
       // dos veces, en el costo y en el flujo (24 dic). Vale la bitácora, que además trae lo que se transfirió; y se dice cuánto traía cada una.
-      const otroPapel = semanasYa.filter(y => y.bitacora !== !!sem.bitacora && mismaSemana(y, sem.semana) && y.filas.some(f => f.clase === CLASE_PAGO_RAYA)), deElla = propuestas.slice(desdeAqui), traen = (l) => { const p = l.filter(x => x.clase === CLASE_PAGO_RAYA); return `${p.length} persona(s) por ${fmt(sumarDinero(p.map(x => N0(x.monto) + N0(x.dispersion))))}`; };
+      const otroPapel = semanasYa.filter(y => y.bitacora !== !!sem.bitacora && mismaSemana(y, sem.semana) && y.filas.some(f => f.clase === CLASE_PAGO_RAYA)), deElla = propuestas.slice(desdeAqui), traen = (l) => { const p = l.filter(x => x.clase === CLASE_PAGO_RAYA); return enPlural(`${p.length} persona(s) por ${fmt(sumarDinero(p.map(x => N0(x.monto) + N0(x.dispersion))))}`); };
       if (otroPapel.length) {
         // Se cuenta una vez cada cosa que traen las dos (los días y lo pagado, y la caja si las dos la traen); lo que sólo trae una, de ésa.
         const clasesDe = (l) => new Set(l.map(x => x.clase).filter(c => CLASES_DE_SEMANA.has(c))), deLaOtra = otroPapel.flatMap(y => y.filas), deCual = otroPapel.at(-1).documento, dicen = traen(deLaOtra), dice = traen(deElla.map(p => p.datos));
@@ -619,25 +622,25 @@ export function proponer(doc, contexto = {}) {
       for (const p of r?.yaEstan || []) { p.accion = "duplicado"; p.nota = `Esa semana ya está metida, de «${deCual}».`; }
       if (r) for (const p of deEsta) if (p.datos.fecha) empalmes.delete(p.datos.fecha);
       const nuevos = deEsta.filter(p => p.accion !== "duplicado"), habia = nuevos.length < deEsta.length, deClase = (k) => nuevos.filter(p => p.datos.clase === k).length;
-      if (r?.reemplaza) { reemplaza.push(...r.reemplaza.map(y => ({ ...y, semana: sem.semana.hasta }))); excepciones.push(`«${suHoja}»: esa semana ya estaba metida, de «${deCual}», y aquí trae ${r.distintos} renglón(es) distinto(s). Al meter ésta, vale ésta: la de antes se guarda y deja de contar.`); }
+      if (r?.reemplaza) { reemplaza.push(...r.reemplaza.map(y => ({ ...y, semana: sem.semana.hasta }))); excepciones.push(enPlural(`«${suHoja}»: esa semana ya estaba metida, de «${deCual}», y aquí trae ${r.distintos} renglón(es) distinto(s). Al meter ésta, vale ésta: la de antes se guarda y deja de contar.`)); }
       else if (habia && !deClase("raya") && !deClase(CLASE_PAGO_RAYA)) {
         // Los días y lo pagado ya estaban: lo que se dijo de esa semana no va otra vez, sólo lo que de verdad entra.
         excepciones.length = dichoAntes; deLaRaya = { ...cuentaAntes, caja: cuentaAntes.caja + deClase(CLASE_CAJA_RAYA), aguinaldo: cuentaAntes.aguinaldo + deClase(CLASE_AGUINALDO_RAYA), prestamos: cuentaAntes.prestamos + deClase(CLASE_PRESTAMO_RAYA) };
-        if (!nuevos.length) yaIguales.push(suHoja); else excepciones.push(`«${suHoja}» ya estaba metida; de esa semana entra lo que faltaba: ${[deClase(CLASE_CAJA_RAYA) ? `${deClase(CLASE_CAJA_RAYA)} movimiento(s) de su caja` : "", deClase(CLASE_AGUINALDO_RAYA) ? `el aguinaldo de ${deClase(CLASE_AGUINALDO_RAYA)} persona(s)` : "", deClase(CLASE_PRESTAMO_RAYA) ? `${deClase(CLASE_PRESTAMO_RAYA)} renglón(es) de préstamos` : ""].filter(Boolean).join(", ")}.`);
+        if (!nuevos.length) yaIguales.push(suHoja); else excepciones.push(`«${suHoja}» ya estaba metida; de esa semana entra lo que faltaba: ${[deClase(CLASE_CAJA_RAYA) ? enPlural(`${deClase(CLASE_CAJA_RAYA)} movimiento(s) de su caja`) : "", deClase(CLASE_AGUINALDO_RAYA) ? enPlural(`el aguinaldo de ${deClase(CLASE_AGUINALDO_RAYA)} persona(s)`) : "", deClase(CLASE_PRESTAMO_RAYA) ? enPlural(`${deClase(CLASE_PRESTAMO_RAYA)} renglón(es) de préstamos`) : ""].filter(Boolean).join(", ")}.`);
       }
     }
     if (x.registros.some(r => r.clase === "nomina" && !r.fecha)) excepciones.push(`La hoja «${h.nombre}» no trae la fecha de cada pago: esos renglones entran al histórico «sin fecha» (no se supone de qué semana son). Si quieres ubicarlos por mes, agrégale una columna de fecha y vuelve a subirla.`);
-    if (x.descartadas.length) excepciones.push(`En «${h.nombre}» hay ${x.descartadas.length} renglón(es) que no se pudieron leer: no se adivinaron.`);
+    if (x.descartadas.length) excepciones.push(enPlural(`En «${h.nombre}» hay ${x.descartadas.length} renglón(es) que no se [pudo|pudieron] leer: no se [adivinó|adivinaron].`));
   }
   if (yaIguales.length) excepciones.push(`${yaIguales.length === 1 ? `«${yaIguales[0]}» ya estaba metida, igual` : `${yaIguales.length} semanas ya estaban metidas, iguales (${yaIguales.join(", ")})`}: no ${yaIguales.length === 1 ? "entra" : "entran"} otra vez.`);
   if (deLaRaya.semanas || deLaRaya.caja || deLaRaya.aguinaldo) {
-    if (deLaRaya.semanas) excepciones.push(`Son ${deLaRaya.semanas} semana(s) de raya con ${deLaRaya.dias} día(s) de trabajo: quién, qué hizo, dónde y en qué cultivo, como venía escrito. Entran al histórico; NO se crean pagos ni actividades de hoy.`);
-    if (deLaRaya.claves.size) excepciones.push(`Hay ${deLaRaya.claves.size} clave(s) o palabra(s) que todavía no se sabe qué significan (${[...deLaRaya.claves].slice(0, 10).join(", ")}${deLaRaya.claves.size > 10 ? "…" : ""}). No se inventan: se contestan en «Claves de las rayas», antes o después de incorporar.`);
-    if (deLaRaya.semanas) excepciones.push(`Lo PAGADO en las ${deLaRaya.semanas} semana(s): ${deLaRaya.personas} pago(s) por ${fmt(deLaRaya.pagado)}. ${deLaRaya.dispersado ? `Es el efectivo; además vienen escritos ${fmt(deLaRaya.dispersado)} dispersados por transferencia, que también cuentan para el costo.` : "Es lo que trae la columna «PAGO» (el efectivo; lo dispersado por transferencia no viene aquí)."} Entra al histórico y con él se calcula el costo de esas fechas, por parcela y por ciclo; no es un pago de hoy.`);
-    if (deLaRaya.caja) excepciones.push(`${deLaRaya.caja} movimiento(s) de la caja de cada semana (lo que entró y lo que salió, con su concepto). Entran al histórico tal cual; «DE RAYAS» es la suma de la raya y no se cuenta otra vez.`);
-    if (deLaRaya.aguinaldo) excepciones.push(`Trae el aguinaldo de ${deLaRaya.aguinaldo} persona(s): lo que se les dio, lo que se les descontó y a quién le falta. Entra al histórico; en Pagos al personal → Prestaciones se registra de un toque.`);
-    if (deLaRaya.prestamos) excepciones.push(`${deLaRaya.prestamos} renglón(es) de préstamos (las listas de deuda y los que se dieron en la raya). Entran al histórico: no son deudas de hoy hasta que alguien confirme lo que se debía al arrancar.`);
-    if (deLaRaya.noCuadra.length) excepciones.push(`En ${deLaRaya.noCuadra.length} semana(s) lo que suman las personas no da lo que escribió la hoja (${deLaRaya.noCuadra.join("; ")}). No se corrige ninguno de los dos: se cuenta lo de cada persona y la diferencia queda dicha.`);
+    if (deLaRaya.semanas) excepciones.push(enPlural(`[Es|Son] ${deLaRaya.semanas} semana(s) de raya con ${deLaRaya.dias} día(s) de trabajo: quién, qué hizo, dónde y en qué cultivo, como venía escrito. Entran al histórico; NO se crean pagos ni actividades de hoy.`));
+    if (deLaRaya.claves.size) excepciones.push(enPlural(`Hay ${deLaRaya.claves.size} clave(s) o palabra(s) que todavía no se sabe qué significa(n) (${[...deLaRaya.claves].slice(0, 10).join(", ")}${deLaRaya.claves.size > 10 ? "…" : ""}). No se inventan: se contestan en «Claves de las rayas», antes o después de incorporar.`));
+    if (deLaRaya.semanas) excepciones.push(enPlural(`Lo PAGADO en las ${deLaRaya.semanas} semana(s): ${deLaRaya.personas} pago(s) por ${fmt(deLaRaya.pagado)}. ${deLaRaya.dispersado ? `Es el efectivo; además vienen escritos ${fmt(deLaRaya.dispersado)} dispersados por transferencia, que también cuentan para el costo.` : "Es lo que trae la columna «PAGO» (el efectivo; lo dispersado por transferencia no viene aquí)."} Entra al histórico y con él se calcula el costo de esas fechas, por parcela y por ciclo; no es un pago de hoy.`));
+    if (deLaRaya.caja) excepciones.push(enPlural(`${deLaRaya.caja} movimiento(s) de la caja de cada semana (lo que entró y lo que salió, con su concepto). Entran al histórico tal cual; «DE RAYAS» es la suma de la raya y no se cuenta otra vez.`));
+    if (deLaRaya.aguinaldo) excepciones.push(enPlural(`Trae el aguinaldo de ${deLaRaya.aguinaldo} persona(s): lo que se les dio, lo que se les descontó y a quién le falta. Entra al histórico; en Pagos al personal → Prestaciones se registra de un toque.`));
+    if (deLaRaya.prestamos) excepciones.push(enPlural(`${deLaRaya.prestamos} renglón(es) de préstamos (las listas de deuda y los que se dieron en la raya). Entran al histórico: no son deudas de hoy hasta que alguien confirme lo que se debía al arrancar.`));
+    if (deLaRaya.noCuadra.length) excepciones.push(enPlural(`En ${deLaRaya.noCuadra.length} semana(s) lo que suman las personas no da lo que escribió la hoja (${deLaRaya.noCuadra.join("; ")}). No se corrige ninguno de los dos: se cuenta lo de cada persona y la diferencia queda dicha.`));
   }
   /* ── c) Texto suelto ── */
   let impreso = null;
@@ -648,17 +651,17 @@ export function proponer(doc, contexto = {}) {
       if (yaHay.has(llave) || pareja) return { ...base, estado: "incorporado", clase, uuid: impreso.uuid, relacionadoCon: pareja?.id || null, hojas: hojasVistas, resumen: `Es la versión impresa del comprobante ${impreso.uuid.slice(0, 8)}…, que ya está ${pareja ? `en «${pareja.nombre}»` : "registrado"}. Se guarda junto a él; no se cuenta otra vez.` };
       excepciones.push("Es un comprobante fiscal impreso (trae folio fiscal), pero de un PDF no se saca el total con seguridad. Sube también su XML: con el XML entra exacto y este PDF se le pega solo.");
     } else if (impreso.clase === "banco") excepciones.push("Parece un estado de cuenta del banco. Se sube en la pantalla Banco, que comprueba que los saldos cuadren.");
-    else excepciones.push("Se pudo abrir, pero no se reconoce qué es. No se propone nada: dilo tú o captúralo a mano.");
+    else diga("Se pudo abrir, pero no se reconoce qué es. No se propone nada: dilo tú o captúralo a mano.");
   }
   if (!doc.cfdi && !(doc.hojas || []).length && !doc.texto) excepciones.push("El archivo no trae nada que se pueda leer.");
 
   const utiles = propuestas.filter(p => p.accion !== "duplicado"), dobles = propuestas.filter(p => p.accion === "duplicado");
   const periodo = periodoDe(propuestas.map(p => p.datos)) || (doc.cfdi?.fecha ? { desde: doc.cfdi.fecha, hasta: doc.cfdi.fecha } : null);
-  const estado = utiles.length ? "propuesto" : dobles.length && !excepciones.some(e => /no se reconoce|no se pudo|hay que decir/i.test(e)) ? "duplicado" : excepciones.length ? "por_revisar" : "sin_uso";
+  const estado = utiles.length ? "propuesto" : dobles.length && !excepciones.some(e => porDecir.has(e)) ? "duplicado" : excepciones.length ? "por_revisar" : "sin_uso";
   if (empalmes.size) { const dias = [...empalmes.keys()].sort();
-    excepciones.push(`OJO: ${dias.length} día(s) de este documento ya están en el histórico por otra fuente (${dias.slice(0, 6).map(fechaDicha).join(", ")}${dias.length > 6 ? "…" : ""}; de ${[...new Set([...empalmes.values()].flat())].slice(0, 3).join(", ")}). Son dos fuentes del MISMO día, no más trabajo: si se incorporan, quedan como evidencia y se cotejan en el Histórico, pero el día cuenta una sola vez.`); }
+    excepciones.push(enPlural(`OJO: ${dias.length} día(s) de este documento ya está(n) en el histórico por otra fuente (${dias.slice(0, 6).map(fechaDicha).join(", ")}${dias.length > 6 ? "…" : ""}; de ${[...new Set([...empalmes.values()].flat())].slice(0, 3).join(", ")}). Son dos fuentes del MISMO día, no más trabajo: si se incorporan, quedan como evidencia y se cotejan en el Histórico, pero el día cuenta una sola vez.`)); }
   const cuenta = (k) => utiles.filter(p => p.destino === k).length;
-  const partes = [cuenta("egresos") && `${cuenta("egresos")} gasto(s) por confirmar`, cuenta("historico") && `${cuenta("historico")} renglón(es) al histórico`, cuenta("trabajadores") && `${cuenta("trabajadores")} persona(s) para el catálogo`, cuenta("proveedores") && `${cuenta("proveedores")} proveedor(es) para el catálogo`, dobles.length && `${dobles.length} que ya estaban`, descartadas.length && `${descartadas.length} sin leer`].filter(Boolean);
+  const partes = [cuenta("egresos") && enPlural(`${cuenta("egresos")} gasto(s) por confirmar`), cuenta("historico") && enPlural(`${cuenta("historico")} renglón(es) al histórico`), cuenta("trabajadores") && enPlural(`${cuenta("trabajadores")} persona(s) para el catálogo`), cuenta("proveedores") && enPlural(`${cuenta("proveedores")} proveedor(es) para el catálogo`), dobles.length && `${dobles.length} que ya estaban`, descartadas.length && `${descartadas.length} sin leer`].filter(Boolean);
   return { estado, clase, periodo, propuestas, descartadas, excepciones, hojas: hojasVistas, uuid: doc.cfdi?.uuid || impreso?.uuid || null,
     ...(doc.cfdi?.uuid ? { cfdi: resumenCfdi(doc.cfdi, clase) } : {}),
     total: sumarDinero(utiles.map(p => Number(p.datos.monto) || 0)), ...(reemplaza.length ? { reemplaza } : {}),

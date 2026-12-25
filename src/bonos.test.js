@@ -70,7 +70,7 @@ test("un_bono_sin_decidir_queda_por_revisar_y_deja_incompleto_el_salario_integra
   assert.deepEqual(bonosQueIntegran([a], "t-ana", "2026-10-20", "2026-11-19"), [], "lo dudoso no se integra");
   const cond = condicionesDe({ id: "t-ana", nombre: "Ana", sueldo_dia: 300, fechaIngreso: "2024-03-01" });
   const antes = integrar({ cond, diario: 300, n: 1, fecha: "2026-11-19", persona: { percepciones: { revisado: true, lista: [] } }, bonos: bonosDe([a]) });
-  assert.equal(antes.completo, false); assert.match(antes.falta.join(" "), /nadie ha dicho si cuentan/); assert.ok(!antes.partes.some(p => p.clave === "variable:bonos"));
+  assert.equal(antes.completo, false); assert.match(antes.falta.join(" "), /1 bono por \$500 que nadie ha dicho si cuenta para/); assert.ok(!antes.partes.some(p => p.clave === "variable:bonos"));
   // Decidirlo es otro evento, con fundamento; el bono original no se toca.
   assert.match(decidirIntegracion({ permitido: true, eventos: [a], bono: { id: a.id }, integra: "si", fundamento: "", quien: ADMIN, cuando: c("2026-11-17"), fecha: "2026-11-17", azar: az() }).dice, /fundamento/);
   assert.equal(decidirIntegracion({ permitido: false, eventos: [a], bono: { id: a.id }, integra: "si", fundamento: "Se paga cada semana por meta", quien: ADMIN, cuando: c("2026-11-17"), fecha: "2026-11-17", azar: az() }).ok, false);
