@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (288: 288 corregidos, 29 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (290: 290 corregidos, 31 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -397,6 +397,8 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 286 | De la raya al costo | El pago de una persona que en la raya venía sin sus días escritos costaba completo aunque la app ya trajera sus días de esa semana: contaba dos veces. Y los días de quien viene en la hoja con un nombre sin ligar, también | P1 | Corregido **sin publicar**: Sólo cuenta lo que pase de lo registrado. Se ensayó subir la hoja de una semana ya registrada en la app: lo que costó es lo que se pagó, al centavo. |
 | 287 | Inicio | Un festivo de ley que nadie registró perdía su tarjeta a los ocho días y salía entre los días que a alguien se le olvidaron; y el inicio de Dirección y el asistente decían «no se sabe si vinieron» en Navidad | P2 | Corregido **sin publicar**: La tarjeta sigue toda la semana siguiente, y de quien no tiene registro se dice que es festivo. |
 | 288 | Pagos al personal | Si una semana se pagaba en la app y además se subía la hoja de Excel, a quien ahí viene con un nombre sin ligar el dinero le salía dos veces en el flujo, y a los demás les salía que se les había dado de más | P1 | Corregido **sin publicar**: Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa. |
+| 289 | Asistente e Inicio | De un día que sólo está en la raya de Excel el asistente contestaba que no había registro de nadie y ponía cada trabajo con 0 personas; y en el inicio, los días que ya trae la hoja salían como olvidados | P2 | Corregido **sin publicar**: La raya dice quién trabajó y en qué: se contesta con sus nombres. A quien nadie ha ligado se le nombra como viene en la hoja. |
+| 290 | Resumen semanal | En lo que se trabajó en la semana contaba como trabajos los pagos de la raya que no dicen de qué días, las vacaciones y las incapacidades | P3 | Corregido **sin publicar**: Sólo cuenta el trabajo; los pagos sin días se dicen aparte, con su importe. |
 
 ## Lo que no se pudo ejecutar y por qué
 

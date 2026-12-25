@@ -11,6 +11,8 @@ import { vigentes } from "./eventos.js";
 import { esSoloConsumo } from "./movimientos.js";
 import { nombreDeBodega } from "./cuadrillas.js";
 import { festivoEn } from "./festivos.js";
+import { llaveDeNombre, personasDeRayaLigadas } from "./costoRaya.js";
+import { nombreEnLaRaya, nombresDeFichas } from "./porPersona.js";
 
 const nombreDe = (lista, id) => (lista || []).find(x => x.id === id)?.nombre || "";
 // Lo de la gente en palabras, para el inicio de Dirección y para quien se lo pregunta al asistente.
@@ -18,7 +20,8 @@ export const porqueSinRegistro = (g) => (g.festivo ? `es festivo: ${g.festivo}` 
 const mayuscula = (t) => (t ? t[0].toUpperCase() + t.slice(1) : "");
 export const decirDeLaGenteEnUna = (g) => mayuscula(decirDeLaGente(g).filter(x => g.conAlgo || !x.startsWith("nadie")).join(" · "));
 export const decirDeLaGente = (g) => [
-  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
+  g.checaron ? `${g.checaron} ${g.checaron === 1 ? "checó" : "checaron"} entrada${g.pasado ? "" : ` (${g.adentro} ${g.adentro === 1 ? "sigue" : "siguen"} adentro)`}` : g.deLaRaya ? "" : g.pasado ? "nadie checó entrada" : "nadie ha checado entrada",
+  g.deLaRaya ? `${g.deLaRaya} ${g.deLaRaya === 1 ? "trabajó" : "trabajaron"} según la raya` : "",
   g.sinMarcas ? `${g.sinMarcas} en la tabla del día sin su entrada y su salida` : "", g.sinChecarConActividad ? `${g.sinChecarConActividad} con trabajo registrado sin checar` : "",
   g.porRevisar ? `${g.porRevisar} con marcas por revisar` : "", ...(g.explicados || []).map(x => `${x.clase.toLowerCase()}: ${x.cuantos}`), g.sinRegistro ? `${g.sinRegistro} sin ningún registro (${porqueSinRegistro(g)})` : ""].filter(Boolean);
 
@@ -36,13 +39,24 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
   const conActividad = new Set();
   // El lugar se dice con el mismo nombre venga de la tabla o de lo ya trabajado, y así queda en un solo renglón.
   const lugarDe = (v) => (v.parcelaId ? nombreDe(parcelas, v.parcelaId) || "Parcela que no está en este aparato" : v.bodega ? nombreDeBodega(v.bodega === true ? "" : v.bodega) : v.vehiculoId ? v.vehiculo || "Un vehículo" : "Sin parcela");
-  const pon = (v, actividad, quien) => {
-    const k = `${v.parcelaId || (v.bodega ? `b:${v.bodega}` : v.vehiculoId || "")}|${actividad || ""}`, g = grupos.get(k) || { parcelaId: v.parcelaId || null, parcela: lugarDe(v), actividad: actividad || "Sin decir", personas: new Set(), registros: 0 };
-    if (quien) g.personas.add(quien); g.registros++; grupos.set(k, g);
+  const pon = (v, actividad, quien, cuantos = 1) => {
+    const k = `${v.parcelaId || (v.bodega ? `b:${v.bodega}` : v.vehiculoId || "")}|${actividad || ""}`, g = grupos.get(k) || { parcelaId: v.parcelaId || null, parcela: lugarDe(v), actividad: actividad || "Sin decir", personas: new Map(), registros: 0 };
+    if (quien) g.personas.set(quien, Math.max(cuantos, g.personas.get(quien) || 0)); g.registros++; grupos.set(k, g);
   };
+  // LO QUE SÓLO ESTÁ EN LA RAYA (25 dic): la raya sí dice quién trabajó ese día. A quien ya se ligó se le llama como en su ficha; a los demás, como los
+  // escribió la hoja; una cuadrilla cuenta por los que eran. Una ausencia pagada no es un trabajo, ni un pago que no dice de qué días.
+  const enRaya = new Map(), deLaRaya = new Map(), sinLigar = new Map(), fichas = nombresDeFichas(trabajadores), ligadas = deHoy.some(a => a._deRaya) ? personasDeRayaLigadas(eventos) : new Map();
   for (const a of deHoy) {
+    const r = a._deRaya, lugar = { parcelaId: a.parcelaId, bodega: a.esBodega ? a.cultivoBodega || true : "" };
+    if (r) {
+      if (r.sinDias && !r.dicho) continue;
+      const id = ligadas.get(llaveDeNombre(a.trabajadorNombre))?.trabajadorId || "", cuantos = Number(r.cuenta?.personas) || 1, clave = id || `raya:${a.trabajadorNombre}`;
+      if (r.ausencia) { if (id) enRaya.set(id, r.ausencia); continue; }
+      if (id) { deLaRaya.set(id, 1); enRaya.set(id, ""); } else { deLaRaya.set(clave, Math.max(cuantos, deLaRaya.get(clave) || 0)); sinLigar.set(clave, cuantos > 1 ? `${a.trabajadorNombre} (${cuantos} personas)` : nombreEnLaRaya(a.trabajadorNombre, "", fichas)); }
+      pon(lugar, a.tipo || a.actividad, clave, cuantos); continue;
+    }
     const quien = a.trabajadorId || a.registradoPor?.id || null; if (quien) conActividad.add(quien);
-    pon({ parcelaId: a.parcelaId, bodega: a.esBodega ? a.cultivoBodega || true : "" }, a.tipo || a.actividad, quien);
+    pon(lugar, a.tipo || a.actividad, quien);
   }
   // Lo pintado de quien todavía no tiene marcas (con marcas, sus actividades ya salieron de ahí; lo hecho a una máquina no es actividad y sale de la tabla).
   const pintados = new Set();
@@ -52,24 +66,28 @@ export function hoyEnElRancho({ eventos = [], trabajadores = [], encargados = []
     pon(v, v.actividad, id);
   }
   const comoSeLlama = new Map([...(trabajadores || []), ...(encargados || [])].map(p => [p?.id, p?.nombre]));
-  const trabajos = [...grupos.values()].map(g => ({ parcelaId: g.parcelaId, parcela: g.parcela, actividad: g.actividad, personas: g.personas.size, registros: g.registros, nombres: [...g.personas].map(id => comoSeLlama.get(id)).filter(Boolean).sort((a, b) => a.localeCompare(b, "es")) }))
+  const trabajos = [...grupos.values()].map(g => ({ parcelaId: g.parcelaId, parcela: g.parcela, actividad: g.actividad, personas: [...g.personas.values()].reduce((s, n) => s + n, 0), registros: g.registros, nombres: [...g.personas.keys()].map(id => comoSeLlama.get(id) || sinLigar.get(id)).filter(Boolean).sort((a, b) => a.localeCompare(b, "es")) }))
     .sort((a, b) => b.personas - a.personas || a.parcela.localeCompare(b.parcela));
   const dinero = (lista) => { const l = vivos(lista).filter(x => x.fecha === hoy); return { cuantos: l.length, total: sumarDinero(l.map(x => x.monto || 0)), lista: l.map(x => ({ id: x.id, concepto: x.concepto || x.categoria || "", monto: x.monto || 0 })).sort((a, b) => b.monto - a.monto) }; };
   const apl = (aplicaciones || []).filter(a => a && a.fecha === hoy && !a.cancelado);
   const inc = (incidencias || []).filter(i => i && !i.cancelado && (i.fecha === hoy || i.estado === "pendiente"));
   const gente = [...trabajadores, ...encargados];
   const activos = (trabajadores || []).filter(p => p && p.activo !== false && !p._porBaja), conAlgo = registradosPorDia({ personas: activos, eventos, actividades: deHoy, asistencia, desde: hoy, hasta: hoy }).por.get(hoy) || new Set();
+  for (const [id] of enRaya) if (activos.some(p => p.id === id)) conAlgo.add(id);
+  // Quien se llama igual que alguien de la raya que nadie ha ligado: puede ser él. No se dice que no hay nada de él.
+  const quiza = new Set([...sinLigar.keys()].map(k => llaveDeNombre(k.slice(5)))), sinNada = activos.filter(p => !conAlgo.has(p.id) && !quiza.has(llaveDeNombre(p.nombre)));
   // De quien no trabajó pero ya se dijo por qué: cuántos de cada cosa (vacaciones, permiso…).
   const porque = new Map(); for (const e of ausenciasDe(eventos, { desde: hoy, hasta: hoy })) { const id = e.datos?.trabajadorId; if (!checaron.has(id) && !conActividad.has(id) && !pintados.has(id) && activos.some(p => p.id === id)) porque.set(id, CLASES_AUSENCIA[e.datos.clase]?.nombre || "Ausencia"); }
+  for (const [id, ausencia] of enRaya) if (ausencia && !porque.has(id) && !checaron.has(id) && !conActividad.has(id) && !pintados.has(id) && activos.some(p => p.id === id)) porque.set(id, ausencia);
   const explicados = [...porque.values()].reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map()), nombres = (l) => l.map(p => p.nombre || "Sin nombre").sort((a, b) => a.localeCompare(b, "es"));
   return {
     gente: {
       total: activos.length, festivo: festivoEn(hoy)?.nombre || "", conAlgo: conAlgo.size, sinMarcas: [...pintados].filter(id => !checaron.has(id)).length, explicados: [...explicados].map(([clase, cuantos]) => ({ clase, cuantos })),
       adentro: dia.adentro.length, salieron: dia.salieron.length, porRevisar: dia.porRevisar.length, checaron: checaron.size,
       sinChecarConActividad: [...conActividad].filter(id => !checaron.has(id)).length,
-      sinRegistro: activos.filter(p => !conAlgo.has(p.id)).length, pasado: hoy < deVerdad,
+      sinRegistro: sinNada.length, pasado: hoy < deVerdad, deLaRaya: [...deLaRaya].filter(([id]) => !checaron.has(id) && !conActividad.has(id)).reduce((s, [, n]) => s + n, 0),
       // Con sus nombres, para quien pregunta «¿quién vino?».
-      quienes: { con: nombres(activos.filter(p => conAlgo.has(p.id) && !porque.has(p.id))), explicados: [...explicados.keys()].map(clase => ({ clase, nombres: nombres(activos.filter(p => porque.get(p.id) === clase)) })), sin: nombres(activos.filter(p => !conAlgo.has(p.id))) },
+      quienes: { con: nombres([...activos.filter(p => conAlgo.has(p.id) && !porque.has(p.id)), ...[...sinLigar.values()].map(nombre => ({ nombre }))]), explicados: [...explicados.keys()].map(clase => ({ clase, nombres: nombres(activos.filter(p => porque.get(p.id) === clase)) })), sin: nombres(sinNada) },
     },
     trabajos,
     gastos: dinero(egresos), ventas: dinero(ingresos),
@@ -101,7 +119,9 @@ export function loUltimoDelCampo({ eventos = [], actividades = [], parcelas = []
 // («la salida se pone al final»). Mientras es HOY su tiempo corre (provisional) y se ve en la parcela; al cambiar el día,
 // una entrada sin salida es «no se sabe cuánto tiempo»: el día sí cuenta para el pago, pero su costo ya NO llega a
 // ninguna parcela (queda «por aclarar»). Si nadie vuelve a esa tabla, el costo de ese día se queda en el aire.
-export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], asistencia = [], hoy, ahora } = {}) {
+// `enLaRaya`: los días que trae la raya de Excel que ya se subió (`diasDeLaRaya`): ésos sí están registrados, aunque aquí no.
+export const diasDeLaRaya = (costoRaya) => new Set((costoRaya?.actividades || []).filter(a => !a._deRaya?.sinDias).map(a => a.fecha));
+export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], asistencia = [], hoy, ahora, enLaRaya = new Set() } = {}) {
   if (!hoy) return null;
   const lunes = sumarDias(hoy, 1 - diaDeLaSemana(hoy));
   // Para lo de cada día basta lo de estas dos semanas: con un año de registros, recorrerlos todos unas cuarenta veces
@@ -128,15 +148,22 @@ export function elTrabajoDeHoy({ eventos = [], personas = [], actividades = [], 
   const atrasadosDeAntes = primero && estadoDeSemana(todos, lunesPasado, domingoPasado).estado !== "cerrada" ? diasSinNadie({ ...pasada, hoy }).filter(f => f > primero) : [];
   // Un festivo de ley que nadie registró no es un día que se olvidó: tiene su propia tarjeta (se descansó, o a quién se le paga el doble).
   return {
-    atrasadosDeAntes: atrasadosDeAntes.filter(f => !festivoEn(f)),
+    atrasadosDeAntes: atrasadosDeAntes.filter(f => !festivoEn(f) && !enLaRaya.has(f)),
     gente: gente.length,
     conAlgoHoy: (por.get(hoy) || new Set()).size,
     sinMarcasHoy: sinMarcas(hoy),
     hoySinNada: sinNadie.includes(hoy),
-    atrasados: sinNadie.filter(f => f < hoy && !festivoEn(f)),
-    sinMarcasAntes: antes.map(f => ({ fecha: f, cuantos: sinMarcas(f) })).filter(x => x.cuantos > 0),
+    atrasados: sinNadie.filter(f => f < hoy && !festivoEn(f) && !enLaRaya.has(f)),
+    sinMarcasAntes: antes.filter(f => !enLaRaya.has(f)).map(f => ({ fecha: f, cuantos: sinMarcas(f) })).filter(x => x.cuantos > 0),
     // Hoy sólo se dice cuando ya acabó el último corte: antes es lo normal (la salida va al final).
     sinSalidaHoy: yaAcaboHoy ? sinSalida(hoy) : 0,
-    sinSalidaAntes: antes.map(f => ({ fecha: f, cuantos: sinSalida(f) })).filter(x => x.cuantos > 0),
+    sinSalidaAntes: antes.filter(f => !enLaRaya.has(f)).map(f => ({ fecha: f, cuantos: sinSalida(f) })).filter(x => x.cuantos > 0),
   };
+}
+
+// LO QUE SE TRABAJÓ ENTRE DOS FECHAS, por actividad (Resumen semanal). Una ausencia pagada no es trabajo; un pago de la raya que no dice de qué días, tampoco: se dice aparte.
+export function trabajadoEntre(actividades, desde, hasta) {
+  const l = (actividades || []).filter(a => a?.fecha && a.fecha >= desde && a.fecha <= hasta && !esSoloConsumo(a) && !a._deRaya?.ausencia), sin = l.filter(a => a._deRaya?.sinDias && !a._deRaya.dicho), si = l.filter(a => !sin.includes(a)), m = new Map();
+  for (const a of si) m.set(a.tipo, (m.get(a.tipo) || 0) + 1);
+  return { cuantas: si.length, porTipo: [...m].sort((a, b) => b[1] - a[1]), sinDias: { cuantos: sin.length, monto: sumarDinero(sin.map(a => a.costoTotal || 0)) } };
 }

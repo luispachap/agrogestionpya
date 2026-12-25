@@ -6,6 +6,7 @@ import { fmt, sumarDinero, sumarDias, diaConNombre, diaDeLaSemana } from "../cal
 import { comoEstaElDia, festivosPorDecir, ponerDiaSinTrabajo, quitarDiaSinTrabajo, vacacionesPorFestivo, decidirFestivoTrabajado } from "../diaFestivo.js";
 import { cambioPermitido } from "../eventos.js";
 import { estadoDeSemana } from "../cierres.js";
+import { diasDeLaRaya } from "../hoy.js";
 import { avisar, pedirTexto } from "../avisar.js";
 import { today, quienDe, seOfrece, puedeOp } from "../piezas.jsx";
 
@@ -72,7 +73,7 @@ export function DiaFestivo({ dia, data, add, upd, session, siempre = false }) {
 // En el inicio: sólo mientras falte algo por decir.
 export function FestivosDelInicio({ data, add, upd, session }) {
   const hoy = today();
-  const dias = useMemo(() => festivosPorDecir({ hoy, personas: data.trabajadores || [], eventos: data.eventos || [], actividades: data.actividades || [], asistencia: data.asistencia || [] }), [hoy, data.trabajadores, data.eventos, data.actividades, data.asistencia]);
+  const dias = useMemo(() => festivosPorDecir({ hoy, personas: data.trabajadores || [], eventos: data.eventos || [], actividades: data.actividades || [], asistencia: data.asistencia || [] }).filter(d => !diasDeLaRaya(data.costoRaya).has(d.fecha)), [hoy, data.trabajadores, data.eventos, data.actividades, data.asistencia, data.costoRaya]);   // el que ya viene en la raya de Excel se pagó ahí
   return dias.map(d => <DiaFestivo key={d.fecha} dia={d} data={data} add={add} upd={upd} session={session} />);
 }
 // UN DÍA QUE NO SE TRABAJÓ y no es festivo de ley (llovió, la fiesta del pueblo): se dice una vez por qué, y se les paga a los que no tienen nada.

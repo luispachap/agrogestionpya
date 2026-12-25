@@ -1,7 +1,7 @@
 // La pantalla «ResumenSemanal» y lo que sólo ella usa. Salió de App.jsx TAL CUAL (etapa 3 de docs/PARTIR-APP.md): se baja hasta
 // que se abre (src/perezosa.jsx). Lo que comparte con otras pantallas lo trae de ../piezas.jsx.
 import { cosechadoEntre } from "../porCiclo.js";
-import { esSoloConsumo } from "../movimientos.js";
+import { trabajadoEntre } from "../hoy.js";
 import { useMemo, useState } from "react";
 import { Ic } from "../icons.jsx";
 import { fmt, sumarDinero, delRancho, estaCritico, periodoCorto, Alza, fechaDicha } from "../calculos";
@@ -52,7 +52,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   // Las actividades que de verdad cuentan (con la mano de obra del checador, las cuadrillas y el almacén) y la cuenta del
   // cierre de mes (`costoDe`): antes se sumaban las compras para el almacén como gasto y otra vez al usarse.
   // También el trabajo de El día y del checador (antes se quitaba de esta lista y la semana salía sin trabajo, 23 dic).
-  const actsSem = (data.actividadesContables || data.actividades || []).filter(a => enSemana(a.fecha) && !esSoloConsumo(a));
+  const trabajado = trabajadoEntre(data.actividadesContables || data.actividades, desde, hasta);
   const semana = useMemo(() => costoDe(data, { desde, hasta }), [data, desde, hasta]);
   const ingSem = delRancho(vendidoDe(data)).filter(g => enSemana(g.fecha));
   const ingresosSemana = ingresosDe(data, desde, hasta);
@@ -69,9 +69,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
   const tareasPend = (data.tareas || []).filter(t => t.estado === "pendiente").length;
 
   // Actividad por tipo
-  const porTipo = {};
-  actsSem.forEach(a => { porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1; });
-  const tiposOrden = Object.entries(porTipo).sort((a, b) => b[1] - a[1]);
+  const tiposOrden = trabajado.porTipo;
 
   return (
     <div>
@@ -93,7 +91,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
           </div>
         </div>
         <div className="stat-row">
-          <div className="stat-card"><div className="stat-label">Actividades</div><div className="stat-val" style={{ fontSize: 20 }}>{actsSem.length}</div></div>
+          <div className="stat-card"><div className="stat-label">Actividades</div><div className="stat-val" style={{ fontSize: 20 }}>{trabajado.cuantas}</div></div>
           <div className="stat-card"><div className="stat-label">Cosechado</div><div className="stat-val" style={{ fontSize: 16 }}>{cosecha.dice}</div>{cosecha.de && <div className="stat-sub">{cosecha.de}</div>}</div>
         </div>
 
@@ -116,6 +114,7 @@ function ResumenSemanal({ incrustado, data, onClose }) {
               <span className="text-sm font-bold">{n} {n === 1 ? "vez" : "veces"}</span>
             </div>
           ))}
+          {trabajado.sinDias.cuantos > 0 && <div className="text-xs text-muted" style={{ marginTop: 6 }}>Aparte, en la raya {trabajado.sinDias.cuantos === 1 ? "hay un pago" : `hay ${trabajado.sinDias.cuantos} pagos`} por {fmt(trabajado.sinDias.monto)} que no {trabajado.sinDias.cuantos === 1 ? "dice" : "dicen"} de qué días ni qué se hizo.</div>}
         </div>
 
         {ingSem.length > 0 && (

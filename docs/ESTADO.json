@@ -3438,6 +3438,24 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Es el mismo dinero: cuenta una vez. Se ensayó con la hoja y los pagos de una semana completa."
+  },
+  {
+   "n": 289,
+   "modulo": "Asistente e Inicio",
+   "que": "De un día que sólo está en la raya de Excel el asistente contestaba que no había registro de nadie y ponía cada trabajo con 0 personas; y en el inicio, los días que ya trae la hoja salían como olvidados",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "La raya dice quién trabajó y en qué: se contesta con sus nombres. A quien nadie ha ligado se le nombra como viene en la hoja."
+  },
+  {
+   "n": 290,
+   "modulo": "Resumen semanal",
+   "que": "En lo que se trabajó en la semana contaba como trabajos los pagos de la raya que no dicen de qué días, las vacaciones y las incapacidades",
+   "nivel": "P3",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Sólo cuenta el trabajo; los pagos sin días se dicen aparte, con su importe."
   }
  ],
  "no_se_pudo": [

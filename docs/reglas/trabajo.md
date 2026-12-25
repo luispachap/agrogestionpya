@@ -264,6 +264,9 @@ Parte de `CLAUDE.md`. Léela completa antes de tocar algo de esta área; una reg
 Dirección «nadie ha checado» y el del encargado «Presentes hoy 0». Ahora hay dos cuentas y nadie suma por su lado:
 - `src/hoy.js` (`hoyEnElRancho`, `elTrabajoDeHoy`, `loUltimoDelCampo`): cuánta gente tiene algo registrado, quién está en la tabla sin su
   entrada y su salida, quién de vacaciones o con permiso, y en qué se trabaja. Lo leen todos los inicios, Parcelas y el asistente.
+  **De un día que sólo está en la raya de Excel (25 dic), la raya dice quién y en qué**: cada quien con el nombre de su ficha si ya se ligó, y si no como lo
+  escribió la hoja; una cuadrilla cuenta por los que eran. Una ausencia pagada no es un trabajo, ni un pago que no dice de qué días (`trabajadoEntre`, en el
+  Resumen semanal, tampoco los cuenta). Los días que ya trae la hoja no salen en el inicio como olvidados (`diasDeLaRaya`).
 - `src/diaDeCadaQuien.js`: qué pasó con cada persona cada día (trabajó y está dicho, está en la tabla, palomeado sin decir en qué,
   vacaciones, falta…). Lo leen Pase de lista, Jornadas, los avisos y «Mis días». Quien trabajó en la bodega ya tiene su día dicho.
 Lo pintado por error y borrado no cuenta como registro. En Jornadas «Checaron» son los que checaron; de los demás se dice lo que se sabe.

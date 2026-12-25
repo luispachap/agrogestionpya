@@ -185,6 +185,8 @@ test("el_sabado_que_nadie_registro_se_recuerda_la_semana_siguiente_si_esa_semana
   const c = cerrarSemana({ eventos: evs, desde: LUN, hasta: DOM, renglones: [], quien: ADM, cuando: `${SAB}T19:00:00-06:00`, fecha: SAB, azar: 0.31 });
   assert.ok(c.ok, c.dice);
   assert.deepEqual(elTrabajoDeHoy({ eventos: [...evs, c.evento], personas: GENTE, hoy: LUN2, ahora: `${LUN2}T08:00:00-06:00` }).atrasadosDeAntes, []);
+  // Si ese día ya viene en la raya de Excel que se subió, está registrado ahí: no se le olvidó a nadie (25 dic). Tampoco pide las marcas de quien quedó pintado.
+  assert.deepEqual(elTrabajoDeHoy({ eventos: evs, personas: GENTE, hoy: LUN2, ahora: `${LUN2}T08:00:00-06:00`, enLaRaya: new Set([SAB]) }).atrasadosDeAntes, []);
   // Una semana en la que no se registró nada de nadie no se supone trabajada: no hay nada que recordar.
   assert.deepEqual(elTrabajoDeHoy({ eventos: [], personas: GENTE, hoy: LUN2, ahora: `${LUN2}T08:00:00-06:00` }).atrasadosDeAntes, []);
 });

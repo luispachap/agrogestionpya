@@ -11,7 +11,7 @@ import {
   seOfrece, dineroDe, vendidoDe } from "../piezas.jsx";
 import { paraEmpezar } from "../arranque.js";
 import { useMemo, useState, useContext, useEffect } from "react";
-import { elTrabajoDeHoy, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
+import { elTrabajoDeHoy, diasDeLaRaya, hoyEnElRancho, decirDeLaGenteEnUna } from "../hoy.js";
 import { diaConNombre, ordenarAvisos, sumarDias } from "../calculos.js";
 import { catalogoDeClaves } from "../claves.js";
 import { ultimasActividades, lugarDeActividad } from "../acomodoRaya.js";
@@ -98,8 +98,8 @@ function ParaEmpezar({ data, onIr }) {
 function useTrabajoDeHoy(data) {
   const hoy = today();
   const empezo = paraEmpezar({ parcelas: data.parcelas, siembras: data.siembras, trabajadores: data.trabajadores, encargados: data.encargados, eventos: data.eventos, actividades: data.actividades }).empezo;
-  const t = useMemo(() => (empezo ? elTrabajoDeHoy({ eventos: data.eventos, personas: data.trabajadores, actividades: data.actividades, asistencia: data.asistencia, hoy, ahora: new Date().toISOString() }) : null),
-    [empezo, data.eventos, data.trabajadores, data.actividades, data.asistencia, hoy]);
+  const t = useMemo(() => (empezo ? elTrabajoDeHoy({ eventos: data.eventos, personas: data.trabajadores, actividades: data.actividades, asistencia: data.asistencia, hoy, ahora: new Date().toISOString(), enLaRaya: diasDeLaRaya(data.costoRaya) }) : null),
+    [empezo, data.eventos, data.trabajadores, data.actividades, data.asistencia, data.costoRaya, hoy]);
   return t && t.gente > 0 ? t : null;
 }
 // Si la tarjeta tiene algo que pedir (hoy sin registrar, días atrasados o gente sin entrada ni salida).

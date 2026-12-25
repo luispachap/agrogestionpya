@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { hoyEnElRancho, elTrabajoDeHoy, decirDeLaGenteEnUna } from "./hoy.js";
+import { nuevoEvento } from "./eventos.js";
+import { FALTA_DECIR_QUIEN } from "./porPersona.js";
 
 const HOY = "2026-11-30";
 const marca = (id, t, sentido, hora) => ({ id, tipo: "marca", estado: "vigente", cuando: `${HOY}T${hora}:00.000Z`, fecha: HOY, datos: { trabajadorId: t, sentido, via: "pin" } });
@@ -69,6 +71,19 @@ test("en_un_festivo_de_ley_se_dice_que_es_festivo_a_quien_no_tiene_registro", ()
   assert.equal(decirDeLaGenteEnUna(gente("2026-12-25")), "2 sin ningún registro (es festivo: Navidad)"); assert.equal(decirDeLaGenteEnUna(gente("2026-12-24")), "2 sin ningún registro (no se sabe si vinieron)");
 });
 
+// 25 dic: «¿qué se hizo el 15 de diciembre?» contestaba «registro de 0 de 22, nadie checó, no se sabe si vinieron», y abajo cada trabajo con «0 personas»: ese
+// día sólo está en la raya, y la raya sí dice quién lo hizo.
+test("un_dia_que_solo_esta_en_la_raya_dice_quien_trabajo_y_en_que", () => {
+  const D = "2026-12-15", raya = (nombre, tipo, mas = {}, r = {}) => ({ id: `r:${nombre}:${tipo}`, fecha: D, tipo, trabajadorNombre: nombre, parcelaId: "p1", costoMO: 500, ...mas, _deRaya: { nombre, ...r } }), ligar = (nombre, trabajadorId, azar) => nuevoEvento({ tipo: "persona_de_raya", cuando: "2026-12-20T18:00:00Z", fecha: "2026-12-20", quien: { id: "u1", nombre: "x", rol: "admin" }, azar, datos: { nombre, escrito: nombre, trabajadorId } });
+  const h = hoyEnElRancho({ eventos: [ligar("UNO GARCIA", "t1", 0.1), ligar("DOS", "t2", 0.2)], trabajadores: ["Uno", "Dos", "Tres"].map((n, i) => ({ id: `t${i + 1}`, nombre: `Persona ${n}`, activo: true })), parcelas: [{ id: "p1", nombre: "Canal" }], hoy: D, deVerdad: "2026-12-24", ahora: "2026-12-24T18:00:00Z",
+    actividades: [raya("Uno Garcia", "Moler"), raya("Dos", "Vacaciones", { parcelaId: null }, { ausencia: "Vacaciones" }), raya("Alguien Sin Ligar", "Moler"), raya("Cuadrilla de Fulano", "Cosechar", {}, { cuenta: { personas: 17, precio: 350 } }), raya("Tres", "Pago sin días escritos", { parcelaId: null }, { sinDias: true })] });
+  assert.deepEqual(h.trabajos.map(t => [t.actividad, t.parcela, t.personas, t.nombres]), [["Cosechar", "Canal", 17, ["Cuadrilla de Fulano (17 personas)"]], ["Moler", "Canal", 2, ["Alguien Sin Ligar", "Persona Uno"]]], "ni las vacaciones ni un pago que no dice de qué días son un trabajo de ese día");
+  assert.equal(decirDeLaGenteEnUna(h.gente), "19 trabajaron según la raya · vacaciones: 1 · 1 sin ningún registro (no se sabe si vinieron)"); assert.equal(h.gente.conAlgo, 2);
+  // Quien en la raya se llama igual que una ficha y nadie lo ha ligado no sale a la vez «con registro» y «sin ningún registro».
+  const g3 = hoyEnElRancho({ eventos: [], trabajadores: [{ id: "t3", nombre: "Tres", activo: true }], parcelas: [], hoy: D, deVerdad: "2026-12-24", ahora: "2026-12-24T18:00:00Z", actividades: [raya("TRES", "Moler")] }).gente; assert.deepEqual([g3.sinRegistro, g3.quienes.sin, g3.quienes.con], [0, [], [`TRES${FALTA_DECIR_QUIEN}`]]);
+  assert.deepEqual(h.gente.quienes, { con: ["Alguien Sin Ligar", "Cuadrilla de Fulano (17 personas)", "Persona Uno"], explicados: [{ clase: "Vacaciones", nombres: ["Persona Dos"] }], sin: ["Persona Tres"] });
+});
+
 test("el_resumen_de_hoy_solo_informa_no_dice_falta_ni_no_vino_ni_ordena", () => {
   const texto = readFileSync(new URL("./hoy.js", import.meta.url), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
   assert.ok(!/no vino|falt[óo]\b|deber[ií]a|hay que/i.test(texto));
@@ -82,4 +97,11 @@ test("en_que_se_trabajo_la_ultima_vez_sale_de_la_tabla_de_lo_tecleado_o_de_la_ra
   const u = loUltimoDelCampo({ ...base, eventos: [ev("a1", "2026-12-22", { trabajadorIds: ["t1"], corte: "c1", parcelaId: "p1", actividad: "Deshierbe" }), ev("a2", "2026-12-24", { trabajadorIds: ["t1"], corte: "c1", parcelaId: "p2", actividad: "Mañana" })] });
   assert.deepEqual([u.fecha, u.trabajos.map(t => [t.parcela, t.actividad, t.personas])], ["2026-12-22", [["UNO", "Deshierbe", 1]]], "lo propuesto para mañana todavía no pasó"); assert.equal(loUltimoDelCampo({ parcelas, hoy: "2026-12-23" }), null);
   assert.equal(loUltimoDelCampo({ ...base, actividades: [{ ...raya, registradoPor: { tipo: "almacen" } }] }), null, "un consumo del almacén no es gente trabajando");
+});
+
+// 25 dic: el Resumen semanal decía «Pago sin días escritos: 21 veces» y «Vacaciones: 3 veces» en lo que se trabajó, y las contaba como actividades.
+import { trabajadoEntre } from "./hoy.js";
+test("en_lo_trabajado_de_la_semana_no_cuentan_los_pagos_sin_dias_ni_las_ausencias_ni_lo_que_solo_salio_del_almacen", () => {
+  const a = (tipo, fecha, mas = {}) => ({ id: `${tipo}${fecha}`, tipo, fecha, costoMO: 100, costoTotal: 100, ...mas }), r = trabajadoEntre([a("Riego", "2026-12-15"), a("Riego", "2026-12-16", { _deRaya: {} }), a("Moler", "2026-12-16", { _deRaya: { sinDias: true, dicho: { id: "x" } } }), a("Pago sin días escritos", "2026-12-19", { _deRaya: { sinDias: true } }), a("Vacaciones", "2026-12-17", { _deRaya: { ausencia: "Vacaciones" } }), a("Riego", "2026-12-25")], "2026-12-14", "2026-12-20");
+  assert.deepEqual(r, { cuantas: 3, porTipo: [["Riego", 2], ["Moler", 1]], sinDias: { cuantos: 1, monto: 100 } }); assert.deepEqual(trabajadoEntre([], "2026-12-14", "2026-12-20"), { cuantas: 0, porTipo: [], sinDias: { cuantos: 0, monto: 0 } });
 });
