@@ -72,9 +72,14 @@ test("la_gente_que_esta_en_la_tabla_del_dia_sale_en_su_parcela_aunque_le_falten_
   assert.deepEqual(l.map(x => [x.fecha, x.clase, x.que, x.detalle, x.costo]), [["2026-12-23", "actividad", "Aflojar hule", "2 personas · falta su entrada y su salida", null]]);
 });
 
-test("lo_ultimo_que_se_trabajo_en_una_parcela_es_lo_ultimo_aunque_le_falten_sus_horas", () => {
-  const ciclo = { nombre: "Frijol 2026", hasta: "2026-11-21" }, tabla = [{ fecha: "2026-12-23", parcelaId: "p1", actividad: "Aflojar hule", personas: 7 }, { fecha: "2026-12-23", parcelaId: "p1", actividad: "Riego", personas: 1 }, { fecha: "2026-12-20", parcelaId: "p1", actividad: "Riego", personas: 2 }];
-  assert.deepEqual(loUltimoAqui(ciclo, tabla), { que: "Aflojar hule (7 personas) y Riego (1 persona)", fecha: "2026-12-23", ciclo });
-  assert.deepEqual(loUltimoAqui({ ...ciclo, hasta: "2026-12-23" }, tabla), { que: "", fecha: "2026-12-23", ciclo: { ...ciclo, hasta: "2026-12-23" } }, "si ese día ya tiene costo, lo dice el ciclo");
-  assert.deepEqual(loUltimoAqui(undefined, tabla.slice(2)), { que: "Riego (2 personas)", fecha: "2026-12-20", ciclo: null }); assert.equal(loUltimoAqui(undefined, []), null);
+test("lo_ultimo_que_se_trabajo_en_una_parcela_es_lo_ultimo_aunque_le_falten_sus_horas_o_nadie_haya_dicho_de_que_cultivo_era", () => {
+  const act = (id, fecha, tipo, quien, parcelaId = "p1") => ({ id, fecha, tipo, parcelaId, trabajadorNombre: quien, costoMO: 1, costoTotal: 1, _deRaya: {} });
+  const pinta = (id, fecha, ids, actividad) => ({ id, tipo: "asignacion", estado: "vigente", cuando: `${fecha}T13:00:00.000Z`, capturado: `${fecha}T14:00:00.000Z`, fecha, quien: { id: "u1", nombre: "X" }, datos: { corte: "c1", trabajadorIds: ids, parcelaId: "p1", actividad } });
+  const ciclos = new Map([["p1", { nombre: "Frijol 2026", cultivo: "Frijol", hasta: "2026-11-21" }]]), con = (actividades, eventos = []) => loUltimoAqui({ parcelas: [{ id: "p1" }, { id: "p2" }], ciclos, actividades, eventos });
+  const delCiclo = [act("a", "2026-11-21", "Trillar", "UNO")], pintado = [pinta("e1", "2026-12-23", ["t1", "t2"], "Aflojar hule"), pinta("e2", "2026-12-23", ["t3"], "Riego"), pinta("e3", "2026-12-20", ["t3"], "Riego")];
+  assert.deepEqual(con(delCiclo).get("p1"), { que: "", fecha: "2026-11-21", sinHoras: false, ciclo: ciclos.get("p1") }); assert.equal(con(delCiclo).get("p2"), null, "de la que no se sabe nada no se dice nada");
+  assert.deepEqual(con(delCiclo, pintado).get("p1"), { que: "Aflojar hule (2 personas) y Riego (1 persona)", fecha: "2026-12-23", sinHoras: true, ciclo: ciclos.get("p1") });
+  // Un trabajo posterior del que nadie ha dicho de qué cultivo era: decía que lo último era lo del ciclo, de un mes antes.
+  assert.deepEqual(con([...delCiclo, act("b", "2026-12-01", "Rastreo", "UNO"), act("c", "2026-12-01", "Rastreo", "DOS")]).get("p1"), { que: "Rastreo (2 personas)", fecha: "2026-12-01", sinHoras: false, ciclo: ciclos.get("p1") });
+  assert.deepEqual(con([act("d", "2026-12-02", "Riego", "UNO", "p2")]).get("p2"), { que: "Riego (1 persona)", fecha: "2026-12-02", sinHoras: false, ciclo: null });
 });

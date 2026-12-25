@@ -105,7 +105,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | Respaldo automático de cada noche | **Sin estrenar** | Ensayado en local. Falta el repositorio privado y sus tres secretos (lo hace Luis). |
 | Permiso para configurar la organización | **Sin otorgar** | Lo otorga el administrador a su propia cuenta. |
 
-## Defectos encontrados al usar los módulos (297: 297 corregidos, 15 de ellos sin publicar; 0 abiertos)
+## Defectos encontrados al usar los módulos (298: 298 corregidos, 16 de ellos sin publicar; 0 abiertos)
 
 | # | Módulo | Qué pasaba | Nivel | Estado |
 |---|---|---|---|---|
@@ -406,6 +406,7 @@ Corte: sábado 5 de diciembre de 2026. **66 aprobados · 1 recorridos en parte �
 | 295 | Socios y bolsas, Para decidir, Rendimiento | Socios nombraba créditos en un dinero que no los traía; Para decidir comparaba con un promedio que no enseñaba y no era el que se leía arriba; y los mismos kilos se decían con y sin decimales | P3 | Corregido **sin publicar**: Cada cifra dice de qué es. |
 | 296 | Riego, Mapa, Asistente, El día | Con todo el año de riegos en la raya, la app decía que ninguna parcela se había regado nunca: el asistente, la pantalla de Riego, el mapa, el expediente y lo propuesto para mañana sólo leían lo anotado en Riego | P1 | Corregido **sin publicar**: El trabajo de regar de la raya y de la tabla del día dice cuándo se regó cada parcela; no dice horas de bomba, y para el agua y el recibo de CFE sigue contando sólo lo anotado. |
 | 297 | Asistente | A quién regó un día contestaba cuándo se había regado cada parcela, y a quién hizo cualquier otro trabajo, que no sabía | P2 | Corregido **sin publicar**: Contesta con sus nombres, de donde esté registrado ese día. |
+| 298 | Asistente | A cuándo se aplicó en una parcela o en un cultivo contestaba que nunca, con los días de fumigar y de fertilizar en la raya | P2 | Corregido **sin publicar**: Dice cuándo fue según el trabajo registrado, y que no dice con qué producto. Lo anotado en Aplicaciones, con su producto y su dosis, va primero. |
 
 ## Lo que no se pudo ejecutar y por qué
 

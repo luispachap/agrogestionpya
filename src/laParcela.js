@@ -57,12 +57,20 @@ export function loQuePaso({ parcelaId, actividades = [], aplicaciones = [], even
   return sale.filter(x => x.fecha).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || a.id.localeCompare(b.id));
 }
 
-// LO ÚLTIMO QUE SE TRABAJÓ AQUÍ (la lista de Parcelas): lo del último ciclo o, si después se puso gente en la tabla del día y todavía no tiene sus horas, eso.
-export function loUltimoAqui(ciclo, enLaTabla = []) {
-  const fecha = enLaTabla.reduce((f, x) => (x.fecha > f ? x.fecha : f), "");
-  if (!fecha && !ciclo) return null;
-  if (ciclo && ciclo.hasta >= fecha) return { que: "", fecha: ciclo.hasta, ciclo };
-  return { que: enLaTabla.filter(x => x.fecha === fecha).map(x => `${x.actividad} (${x.personas} ${x.personas === 1 ? "persona" : "personas"})`).join(" y "), fecha, ciclo: ciclo || null };
+// LO ÚLTIMO QUE SE TRABAJÓ EN CADA PARCELA (la lista de Parcelas): parcelaId → { que, fecha, sinHoras, ciclo }. Si lo último fue de su ciclo, `que` va vacío y lo
+// dice el ciclo. Si después se trabajó en algo que nadie ha dicho de qué cultivo era, o se puso gente en la tabla del día y todavía no tiene sus horas, eso.
+export function loUltimoAqui({ parcelas = [], ciclos = new Map(), actividades = [], eventos = [] } = {}) {
+  const de = new Map(), pon = (id, x) => { if (id && x) de.set(id, [...(de.get(id) || []), x]); };
+  for (const a of actividades) pon(a?.parcelaId, a);
+  const pintado = pintadoSinHoras({ actividades, eventos }).map(x => ({ ...x, sinHoras: true }));
+  return new Map(parcelas.map(({ id }) => {
+    const l = [...ultimasActividades(de.get(id) || [], { cuantas: Infinity }).map(a => ({ fecha: a.fecha, actividad: a.tipo || "Trabajo", personas: a.personas || 1, sinHoras: false })), ...pintado.filter(x => x.parcelaId === id)];
+    const fecha = l.reduce((f, x) => (x.fecha > f ? x.fecha : f), ""), ciclo = ciclos.get(id) || null;
+    if (!fecha && !ciclo) return [id, null];
+    if (ciclo && ciclo.hasta >= fecha) return [id, { que: "", fecha: ciclo.hasta, sinHoras: false, ciclo }];
+    const esos = l.filter(x => x.fecha === fecha);
+    return [id, { que: esos.map(x => `${x.actividad} (${x.personas} ${x.personas === 1 ? "persona" : "personas"})`).join(" y "), fecha, sinHoras: esos.every(x => x.sinHoras), ciclo }];
+  }));
 }
 
 // La cabeza de la página: qué es, de qué rancho, qué tiene sembrado HOY (del Calendario; si no, lo anotado) y sus días.

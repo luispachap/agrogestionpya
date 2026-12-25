@@ -23,7 +23,8 @@ import { FALTA_DECIR_QUIEN } from "./porPersona.js";
 import { T_SALDO_RANCHO } from "./bodega.js";
 import { nombreDelCultivo } from "./ciclosDelRancho.js";
 import { cultivoEn, cultivoDeParcela } from "./ciclos.js";
-import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego } from "./riego.js";
+import { riegosDe, pozosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela } from "./riego.js";
+import { porCiclo } from "./porCiclo.js";
 import { leFaltaVencimiento } from "./deudas.js";
 import { salidasDe } from "./salidas.js";
 import { rendimientoPorBascula } from "./rendimiento.js";
@@ -128,10 +129,14 @@ C.aplicacion = {
     if (dicha.cultivos) l = l.filter(a => (a.cultivo ? [a.cultivo] : cultivoEn(data.siembras, a.parcelaId, a.fecha).cultivos).some(c => dicha.cultivos.includes(nombreDelCultivo(c))));
     const lugar = [dicha.cultivos?.join(" y "), dicha.parcela?.nombre].filter(Boolean).join(" en ");
     l.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-    if (!l.length) return { sinDatos: true, texto: `No hay ninguna aplicación registrada${lugar ? ` en ${lugar}` : ""}.` };
+    // Fumigar o fertilizar también viene como trabajo en la raya y en la tabla del día: no dice el producto, pero sí cuándo fue.
+    const de = /\bfertiliz/.test(normalP(frase)) ? /^(fertiliz|abonar)/i : /\b(fumig|asperj)/.test(normalP(frase)) ? /^(fumig|asperj)/i : /^(fumig|asperj|fertiliz|abonar|aplicar)/i;
+    const t = porCiclo(data).renglones.filter(r => r.tipo === "costo" && r.parcelaId && r.fecha > (l[0]?.fecha || "") && de.test(r.actividad || "") && (!dicha.parcela || r.parcelaId === dicha.parcela.id) && (!dicha.cultivos || dicha.cultivos.includes(r.cultivo))).sort((a, b) => b.fecha.localeCompare(a.fecha))[0];
+    const suTrabajo = t ? `${t.actividad}, el ${fechaEnPalabras(t.fecha, hoy)} (${hace(t.fecha, hoy)})${dicha.parcela ? "" : `, ${nombre(t.parcelaId)}`}, sin decir con qué producto.` : "";
+    if (!l.length) return t ? { texto: `No hay ninguna aplicación registrada con su producto${lugar ? ` en ${lugar}` : ""}. En el trabajo registrado, lo último fue ${suTrabajo}` } : { sinDatos: true, texto: `No hay ninguna aplicación registrada${lugar ? ` en ${lugar}` : ""}.` };
     const una = (a) => `${fechaEnPalabras(a.fecha, hoy)} (${hace(a.fecha, hoy)})${dicha.parcela ? "" : `, ${nombre(a.parcelaId)}`}: ${a.tipo || "aplicación"}${(a.productos || []).length ? ` con ${a.productos.map(p => `${p.nombre}${p.dosis ? ` ${fmtN(Number(p.dosis))} ${p.unidad || ""}`.trimEnd() : ""}`).join(", ")}` : ", sin productos anotados"}`;
     const sinDosis = l.slice(0, 3).some(a => (a.productos || []).some(p => !p.dosis));
-    return { texto: [`${lugar ? `En ${lugar}, la` : "La"} última aplicación registrada fue el ${una(l[0])}.`, ...l.slice(1, 3).map(a => `· Antes: el ${una(a)}.`), l.length > 3 ? `Hay ${l.length - 3} más en Aplicaciones.` : "", sinDosis ? "Falta: hay productos anotados sin dosis." : ""].filter(Boolean).join("\n") };
+    return { texto: [`${lugar ? `En ${lugar}, la` : "La"} última aplicación registrada fue el ${una(l[0])}.`, ...l.slice(1, 3).map(a => `· Antes: el ${una(a)}.`), l.length > 3 ? `Hay ${l.length - 3} más en Aplicaciones.` : "", sinDosis ? "Falta: hay productos anotados sin dosis." : "", t ? `Después, en el trabajo registrado: ${suTrabajo}` : ""].filter(Boolean).join("\n") };
   },
 };
 
@@ -144,13 +149,14 @@ C.riego = {
     if (dicha.varias) return CUAL(dicha);
     if (!riegos.length && !trabajos.length) return { sinDatos: true, texto: "No hay ningún riego registrado todavía." };
     // De un cultivo: las parcelas que hoy lo tienen, según el Calendario o, si no dice nada, lo anotado en su ficha.
-    const lasDe = dicha.parcela ? [dicha.parcela] : (data.parcelas || []).filter(p => !dicha.cultivos || cultivoDeParcela(p, data.siembras, hoy).split(" y ").some(c => dicha.cultivos.includes(nombreDelCultivo(c))));
+    const lasDe = dicha.parcela ? [dicha.parcela] : (data.parcelas || []).filter(p => p.activo !== false && (!dicha.cultivos || cultivoDeParcela(p, data.siembras, hoy).split(" y ").some(c => dicha.cultivos.includes(nombreDelCultivo(c)))));
     if (!lasDe.length) return { sinDatos: true, texto: `Ninguna parcela tiene ${dicha.cultivos.join(" ni ")} sembrado hoy: no sé de cuáles decirte el riego.` };
     const u = ultimoRiego(riegos, lasDe, hoy, trabajos);
     const una = (x) => x.ultimo ? `${x.parcela}: el ${fechaEnPalabras(x.ultimo, hoy)} (${hace(x.ultimo, hoy)})${x.lamina !== null ? `, ${fmtN(x.lamina)} mm de lámina` : ""}` : `${x.parcela}: no tiene ningún riego registrado`;
-    if (dicha.parcela) return { texto: `${una(u[0])}${u[0].deTrabajo ? ", por el trabajo registrado: sin horas de bomba" : ""}.` };
+    const sinDecir = (despuesDe) => riegosSinParcela({ actividades: data.actividadesContables || data.actividades || [], despuesDe });
+    if (dicha.parcela) { const x = sinDecir(u[0].ultimo || sumarDias(hoy, -60)); return { texto: `${una(u[0])}${u[0].deTrabajo ? ", por el trabajo registrado: sin horas de bomba" : ""}.${x.dias ? `\nDespués hay ${cuantos(x.dias, "día de riego que no dice", "días de riego que no dicen")} en qué parcela (el ${x.dias === 1 ? "" : "último, el "}${fechaDicha(x.ultimo)}): pudo ser ahí.` : ""}` }; }
     const con = u.filter(x => x.ultimo), sin = u.filter(x => !x.ultimo);
-    return { texto: ["Último riego registrado, de la que lleva más días a la más reciente:", ...con.slice(0, 8).map(x => `· ${una(x)}`), sin.length ? `Sin ningún riego registrado: ${sin.length} parcela${sin.length === 1 ? "" : "s"}.` : ""].filter(Boolean).join("\n") };
+    return { texto: ["Último riego registrado, de la que lleva más días a la más reciente:", ...con.slice(0, 8).map(x => `· ${una(x)}`), sin.length ? `Sin ningún riego registrado: ${sin.length} parcela${sin.length === 1 ? "" : "s"}.` : "", ((x) => (x.dias ? `${cuantos(x.dias, "día de riego de los últimos dos meses no dice", "días de riego de los últimos dos meses no dicen")} en qué parcela.` : ""))(sinDecir(sumarDias(hoy, -60)))].filter(Boolean).join("\n") };
   },
 };
 

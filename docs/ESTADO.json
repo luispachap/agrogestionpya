@@ -3519,6 +3519,15 @@
    "estado": "corregido",
    "publicado": false,
    "nota": "Contesta con sus nombres, de donde esté registrado ese día."
+  },
+  {
+   "n": 298,
+   "modulo": "Asistente",
+   "que": "A cuándo se aplicó en una parcela o en un cultivo contestaba que nunca, con los días de fumigar y de fertilizar en la raya",
+   "nivel": "P2",
+   "estado": "corregido",
+   "publicado": false,
+   "nota": "Dice cuándo fue según el trabajo registrado, y que no dice con qué producto. Lo anotado en Aplicaciones, con su producto y su dosis, va primero."
   }
  ],
  "no_se_pudo": [

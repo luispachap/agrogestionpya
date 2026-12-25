@@ -83,6 +83,11 @@ export function trabajosDeRiego({ actividades = [], eventos = [] } = {}) {
   for (const x of pintadoSinHoras({ actividades, eventos })) if (REGAR.test(x.actividad)) pon(x.parcelaId, x.fecha);
   return [...m.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
+// Los días de regar que no dicen en qué parcela (la raya de quien riega varias): pudieron ser en cualquiera, y por eso se dicen junto a los días sin riego.
+export function riegosSinParcela({ actividades = [], despuesDe = "" } = {}) {
+  const dias = [...new Set((actividades || []).filter(a => a && !a.parcelaId && !a.esBodega && a.fecha > despuesDe && !a.cancelado && a.estado !== "rechazado" && REGAR.test(a.tipo || "")).map(a => a.fecha))].sort();
+  return { dias: dias.length, ultimo: dias.at(-1) || "" };
+}
 
 // De cada parcela: cuándo se regó por última vez y hace cuántos días. Una parcela que nunca se ha regado lo dice. `trabajos`: los de `trabajosDeRiego`; si lo
 // último fue eso (`deTrabajo`), no se sabe cuánta agua fue.

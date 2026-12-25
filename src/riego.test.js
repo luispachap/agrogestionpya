@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { corregirEvento } from "./eventos.js";
-import { datosDeFicha, fichaDePozo, pozosDe, pozoDeParcela, nuevoRiego, leerRiego, riegosDe, ultimoRiego, trabajosDeRiego, nuevoReciboCFE, cruzarConCFE } from "./riego.js";
+import { datosDeFicha, fichaDePozo, pozosDe, pozoDeParcela, nuevoRiego, leerRiego, riegosDe, ultimoRiego, trabajosDeRiego, riegosSinParcela, nuevoReciboCFE, cruzarConCFE } from "./riego.js";
 
 const Q = { id: "u1", nombre: "ADMIN DE PRUEBA" };
 const ev = (r) => { assert.equal(r.ok, true, r.dice); return r.evento; };
@@ -77,6 +77,9 @@ test("el_trabajo_de_regar_de_la_raya_y_de_la_tabla_del_dia_dice_cuando_se_rego",
     { id: "d", tipo: "Riego", parcelaId: "", fecha: "2026-12-07", costoMO: 5, _deRaya: {} }, { id: "e", tipo: "Riego", parcelaId: "p1", fecha: "2026-12-07", costoMO: 5, cancelado: true }, { id: "f", tipo: "Reparar sistema de riego", parcelaId: "p2", fecha: "2026-12-07", costoMO: 5 }];
   const tabla = { id: "e1", tipo: "asignacion", estado: "vigente", cuando: "2026-12-05T13:00:00.000Z", capturado: "2026-12-05T14:00:00.000Z", fecha: "2026-12-05", quien: Q, datos: { corte: "c1", trabajadorIds: ["t1"], parcelaId: "p2", actividad: "Riego" } };
   const t = trabajosDeRiego({ actividades, eventos: [tabla] }); assert.deepEqual(t, [{ parcelaId: "p1", fecha: "2026-12-04" }, { parcelaId: "p2", fecha: "2026-12-05" }], "un renglón por parcela y día; sin parcela no se sabe de cuál, y arreglar la tubería no es regar");
+  // Los que no dicen en qué parcela pueden ser de cualquiera: se cuentan los días, para no asegurar que una lleva tanto sin regarse.
+  const sin = [...actividades, { id: "g", tipo: "Riego", fecha: "2026-12-07", costoMO: 5, _deRaya: {} }, { id: "h", tipo: "Riego", fecha: "2026-12-03", costoMO: 5, _deRaya: {} }];
+  assert.deepEqual(riegosSinParcela({ actividades: sin }), { dias: 2, ultimo: "2026-12-07" }); assert.deepEqual(riegosSinParcela({ actividades: sin, despuesDe: "2026-12-04" }), { dias: 1, ultimo: "2026-12-07" }); assert.deepEqual(riegosSinParcela({ actividades: [] }), { dias: 0, ultimo: "" });
   const anotado = riegosDe([pozo, ev(nuevoRiego({ parcelaId: "p1", pozoId: pozo.id, horas: 5, quien: Q, cuando: "2026-12-01T10:00:00Z", fecha: "2026-12-01" }))], { pozos: pozosDe([pozo]), parcelas });
   const u = new Map(ultimoRiego(anotado, parcelas, "2026-12-08", t).map(x => [x.parcelaId, [x.ultimo, x.dias, x.lamina, x.deTrabajo]]));
   assert.deepEqual(u.get("p1"), ["2026-12-04", 4, null, true], "lo último es el trabajo, y ése no dice cuánta agua fue"); assert.deepEqual(u.get("p2"), ["2026-12-05", 3, null, true]);
